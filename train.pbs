@@ -1,0 +1,54 @@
+#!/bin/bash
+# Full run: fine-tune Qwen3-8B on pqa_artificial, then evaluate on
+# pqa_labeled. Submit only after smoke.pbs has passed.
+#
+#   qsub train.pbs
+#
+#PBS -P pp62
+#PBS -q dgxa100
+#PBS -l ncpus=16
+#PBS -l ngpus=1
+#PBS -l mem=128GB
+#PBS -l jobfs=200GB
+#PBS -l walltime=08:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N medhallu_qwen3_8b
+
+set -e
+
+module load python3/3.11.7
+# module load cuda (torch ships its own CUDA 13.0 runtime)
+
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+
+export HF_HOME=/scratch/pp62/yf1199/hf_cache
+export HF_HUB_OFFLINE=1
+
+CODE=/scratch/pp62/yf1199/code
+OUT=/scratch/pp62/yf1199/output/qwen3-8b-lora
+
+# Record the exact environment alongside the results, so the numbers in the
+# report can be tied to a reproducible package set later.
+pip freeze > $OUT-env.txt 2>/dev/null || mkdir -p $(dirname $OUT) && pip freeze > $OUT-env.txt
+
+nvidia-smi
+
+echo "=== TRAIN ==="
+python3 $CODE/train_lora.py \
+    --model /scratch/pp62/models/Qwen3-8B \
+    --output $OUT \
+    --epochs 2
+
+echo "=== EVAL: fine-tuned ==="
+python3 $CODE/evaluate.py \
+    --adapter $OUT/final \
+    --out /scratch/pp62/yf1199/output/eval_finetuned.json
+
+echo "=== EVAL: base model baseline ==="
+python3 $CODE/evaluate.py \
+    --base-only \
+    --limit 400 \
+    --out /scratch/pp62/yf1199/output/eval_base.json
+
+echo "DONE"

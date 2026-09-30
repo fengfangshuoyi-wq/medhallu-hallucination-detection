@@ -1,0 +1,12 @@
+# large or regenerated artefacts: tracked by the scripts that produce them
+data/
+data_*/
+output/
+hf_cache/
+tmp/
+logs/
+*.o1*
+*.e1*
+STDIN.*
+__pycache__/
+*.pyc

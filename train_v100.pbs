@@ -1,0 +1,61 @@
+#!/bin/bash
+# Full run on V100 (gpuvolta): fine-tune Qwen3-8B on pqa_artificial, then
+# evaluate on the held-out pqa_labeled split. Submit only after
+# smoke_v100.pbs has printed SMOKE TEST PASSED.
+#
+#   qsub train_v100.pbs
+#
+# Two V100s are requested so the 16GB of fp16 weights can be split across
+# cards, leaving room for activations. gpuvolta allocates 12 CPUs per GPU.
+#
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=200GB
+#PBS -l jobfs=200GB
+#PBS -l walltime=10:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N medhallu_qwen3_8b
+
+set -e
+
+module load python3/3.11.7
+
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+
+export HF_HOME=/scratch/pp62/yf1199/hf_cache
+export HF_HUB_OFFLINE=1
+
+CODE=/scratch/pp62/yf1199/code
+OUT=/scratch/pp62/yf1199/output/qwen3-8b-lora
+
+mkdir -p $OUT
+# Record the exact package versions next to the results, so the numbers can
+# be tied back to a reproducible environment later.
+pip freeze > $OUT/env.txt
+
+nvidia-smi
+
+echo "=== TRAIN ==="
+python3 $CODE/train_lora.py \
+    --model /scratch/pp62/models/Qwen3-8B \
+    --precision bf16 \
+    --output $OUT \
+    --epochs 2 --batch-size 4 --grad-accum 4
+
+echo "=== EVAL: fine-tuned, full test set ==="
+python3 $CODE/evaluate.py \
+    --precision bf16 \
+    --adapter $OUT/final \
+    --out /scratch/pp62/yf1199/output/eval_finetuned.json
+
+echo "=== EVAL: untuned base model, 400-example baseline ==="
+python3 $CODE/evaluate.py \
+    --precision bf16 \
+    --base-only \
+    --limit 400 \
+    --out /scratch/pp62/yf1199/output/eval_base.json
+
+echo "DONE"

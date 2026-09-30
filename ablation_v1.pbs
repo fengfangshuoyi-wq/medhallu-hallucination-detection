@@ -1,0 +1,17 @@
+#!/bin/bash
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=100GB
+#PBS -l walltime=00:40:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N ablation_v1
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+python3 code/eval_ablation.py --limit 400 --out output/ablation_v1_finetuned.json
+python3 code/eval_ablation.py --limit 400 --base-only --out output/ablation_v1_base.json
+echo DONE

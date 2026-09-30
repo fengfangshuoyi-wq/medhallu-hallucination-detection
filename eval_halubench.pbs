@@ -1,0 +1,22 @@
+#!/bin/bash
+# Earlier models on the held-out HaluBench test.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=200GB
+#PBS -l jobfs=100GB
+#PBS -l walltime=01:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N eval_halubench
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+python3 code/evaluate.py --precision bf16 --base-only --test data_halubench/test.jsonl --out output/eval_base_on_halubench.json
+python3 code/evaluate.py --precision bf16 --adapter output/qwen3-8b-lora/final --test data_halubench/test.jsonl --out output/eval_v1_on_halubench.json
+python3 code/evaluate.py --precision bf16 --adapter output/qwen3-8b-lora-v2/final --test data_halubench/test.jsonl --out output/eval_v2_on_halubench.json
+python3 code/evaluate.py --precision bf16 --adapter output/qwen3-8b-lora-v3/final --test data_halubench/test.jsonl --out output/eval_v3_on_halubench.json
+python3 code/evaluate.py --precision bf16 --adapter output/qwen3-8b-lora-v3full/final --test data_halubench/test.jsonl --out output/eval_v3full_on_halubench.json
+echo DONE

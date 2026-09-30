@@ -1,0 +1,17 @@
+#!/bin/bash
+# v1 on the authorship-balanced test set (test_v3).
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -l mem=100GB
+#PBS -l walltime=00:40:00
+#PBS -N eval_v1_v3
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+python3 code/evaluate.py --precision bf16 --adapter output/qwen3-8b-lora/final --test data_v3/test_v3.jsonl --out output/eval_v1_on_test_v3.json
+echo DONE

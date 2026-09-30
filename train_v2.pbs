@@ -1,0 +1,30 @@
+#!/bin/bash
+# v2: train on the style-debiased data (data_v2, with swapped-GT negatives),
+# then evaluate on test_v2 (gt / hallucinated / swapped_gt) and run the
+# knowledge ablations. Shortened (6000 examples, 1 epoch) to fit a 1h budget.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=200GB
+#PBS -l jobfs=100GB
+#PBS -l walltime=01:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N medhallu_v2
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+OUT=/scratch/pp62/yf1199/output/qwen3-8b-lora-v2
+mkdir -p $OUT
+echo "=== TRAIN v2 ==="
+python3 code/train_lora.py --model /scratch/pp62/models/Qwen3-8B --precision bf16 \
+    --data-dir /scratch/pp62/yf1199/data_v2 --output $OUT \
+    --epochs 1 --batch-size 4 --grad-accum 4 --limit 6000
+echo "=== EVAL v2 on test_v2 ==="
+python3 code/evaluate.py --precision bf16 --adapter $OUT/final \
+    --test data_v2/test_v2.jsonl --out output/eval_v2_on_test_v2.json
+echo "=== ABLATION v2 ==="
+python3 code/eval_ablation.py --adapter $OUT/final --limit 400 --out output/ablation_v2_finetuned.json
+echo DONE

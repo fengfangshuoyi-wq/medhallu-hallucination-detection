@@ -1,0 +1,23 @@
+#!/bin/bash
+# v3 recipe on ALL data_v3full (~32k examples), 1 epoch.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=200GB
+#PBS -l jobfs=100GB
+#PBS -l walltime=03:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N medhallu_v3full
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+OUT=output/qwen3-8b-lora-v3full
+python3 code/train_lora.py --model /scratch/pp62/models/Qwen3-8B --precision bf16 --data-dir /scratch/pp62/yf1199/data_v3full --output $OUT --epochs 1 --batch-size 4 --grad-accum 4
+python3 code/evaluate.py --precision bf16 --adapter $OUT/final --test data_v3/test_v3.jsonl --out output/eval_v3full_on_test_v3.json
+python3 code/evaluate.py --precision bf16 --adapter $OUT/final --test data_ragtruth/test_qa.jsonl --out output/eval_v3full_on_ragtruth.json
+python3 code/evaluate.py --precision bf16 --adapter $OUT/final --test data_v3/val.jsonl --out output/eval_v3full_on_val3.json
+python3 code/eval_ablation.py --adapter $OUT/final --limit 400 --out output/ablation_v3full_finetuned.json
+echo DONE

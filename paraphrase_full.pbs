@@ -1,0 +1,19 @@
+#!/bin/bash
+# Paraphrase the remaining train rows, build data_v3full (all 8100 rows).
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=200GB
+#PBS -l jobfs=100GB
+#PBS -l walltime=01:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N paraphrase_full
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+python3 code/paraphrase.py --train-rows 8100
+DATA_V3_OUT=/scratch/pp62/yf1199/data_v3full python3 code/prepare_data_v3.py
+echo DONE

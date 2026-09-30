@@ -1,0 +1,50 @@
+#!/bin/bash
+# Smoke test on V100 (gpuvolta). Tiny subset, 30 minutes. Run this FIRST:
+# it confirms the GPUs are visible, Qwen3-8B loads and fits, LoRA attaches,
+# and a training step plus an eval step complete -- before committing to a
+# multi-hour run.
+#
+#   qsub smoke_v100.pbs
+#
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=200GB
+#PBS -l jobfs=100GB
+#PBS -l walltime=00:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N medhallu_smoke
+
+set -e
+
+module load python3/3.11.7
+
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+
+export HF_HOME=/scratch/pp62/yf1199/hf_cache
+export HF_HUB_OFFLINE=1
+
+CODE=/scratch/pp62/yf1199/code
+
+echo "=== GPUs ==="
+nvidia-smi
+python3 -c "import torch; print('cuda', torch.cuda.is_available(), \
+'count', torch.cuda.device_count(), torch.cuda.get_device_name(0))"
+
+echo "=== TRAIN: 40 examples, 1 epoch ==="
+python3 $CODE/train_lora.py \
+    --precision bf16 \
+    --limit 40 \
+    --epochs 1 \
+    --output /scratch/pp62/yf1199/output/smoke
+
+echo "=== EVAL: 20 examples ==="
+python3 $CODE/evaluate.py \
+    --precision bf16 \
+    --adapter /scratch/pp62/yf1199/output/smoke/final \
+    --limit 20 \
+    --out /scratch/pp62/yf1199/output/smoke_eval.json
+
+echo "SMOKE TEST PASSED"

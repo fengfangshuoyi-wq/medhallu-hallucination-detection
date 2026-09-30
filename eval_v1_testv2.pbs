@@ -1,0 +1,17 @@
+#!/bin/bash
+# v1 adapter on the style-controlled test set, for a like-for-like comparison.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=100GB
+#PBS -l walltime=00:40:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N eval_v1_testv2
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+python3 code/evaluate.py --precision bf16 --test data_v2/test_v2.jsonl --out output/eval_v1_on_test_v2.json
+echo DONE
