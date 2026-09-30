@@ -21,9 +21,9 @@ echo "=== TRAIN v3b ==="
 python3 code/train_lora.py --model /scratch/pp62/models/Qwen3-8B --precision bf16 \
     --data-dir /scratch/pp62/yf1199/data_v3b --output $OUT \
     --epochs 1 --batch-size 4 --grad-accum 4 --limit 8000
-echo "=== EVAL v3 on test_v3 ==="
+echo "=== EVAL v3b on test_v3 ==="
 python3 code/evaluate.py --precision bf16 --adapter $OUT/final \
     --test data_v3/test_v3.jsonl --out output/eval_v3b_on_test_v3.json
-echo "=== ABLATION v3 ==="
+echo "=== ABLATION v3b ==="
 python3 code/eval_ablation.py --adapter $OUT/final --limit 400 --out output/ablation_v3b_finetuned.json
 echo DONE

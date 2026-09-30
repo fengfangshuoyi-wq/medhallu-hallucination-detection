@@ -9,10 +9,12 @@ For every model with output/eval_<m>_on_{test_v3,ragtruth,val3}.json:
 """
 import json, os, statistics as st, sys
 
-sys.path.insert(0, "/scratch/pp62/yf1199/analysis")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "code"))
+sys.path.insert(0, HERE)
 from slice_analysis import auroc
+from paths import ROOT
 
-ROOT = "/scratch/pp62/yf1199"
 MODELS = ["base", "v1", "v2", "v3", "v3s1", "v3s2", "v3b", "v3full", "v4rt", "v4"]
 HB_SUBSETS = ["DROP", "FinanceBench", "covidQA", "pubmedQA"]
 SLICES = {"clean": ("para_gt", "para_hall"), "hard": ("gt", "swapped_gt"),

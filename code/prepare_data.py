@@ -20,8 +20,9 @@ import os
 import random
 
 from datasets import load_dataset
+from paths import ROOT
 
-OUT_DIR = os.environ.get("DATA_DIR", "/scratch/pp62/yf1199/data")
+OUT_DIR = os.environ.get("DATA_DIR", f"{ROOT}/data")
 VAL_ROWS = 900          # rows held out of pqa_artificial for validation
 SEED = 42
 

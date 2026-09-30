@@ -17,9 +17,10 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(__file__))
 from prepare_data import build_prompt
+from paths import ROOT
 
-D = "/scratch/pp62/yf1199/data_halubench"
-MED = "/scratch/pp62/yf1199/data"
+D = f"{ROOT}/data_halubench"
+MED = f"{ROOT}/data"
 SUBSETS = ["DROP", "FinanceBench", "covidQA", "pubmedQA"]
 PER_LABEL = 250
 SEED = 42

@@ -40,6 +40,8 @@ from peft import LoraConfig, get_peft_model
 from transformers import (AutoModelForCausalLM, AutoTokenizer, Trainer,
                           TrainingArguments)
 
+from paths import ROOT, MODEL
+
 MAX_LENGTH = 1024
 
 
@@ -94,9 +96,9 @@ def collate(batch, pad_id):
 
 def main():
     par = argparse.ArgumentParser()
-    par.add_argument("--model", default="/scratch/pp62/models/Qwen3-8B")
-    par.add_argument("--data-dir", default="/scratch/pp62/yf1199/data")
-    par.add_argument("--output", default="/scratch/pp62/yf1199/output/qwen3-8b-lora")
+    par.add_argument("--model", default=MODEL)
+    par.add_argument("--data-dir", default=f"{ROOT}/data")
+    par.add_argument("--output", default=f"{ROOT}/output/qwen3-8b-lora")
     par.add_argument("--precision", choices=["fp16", "bf16"], default="fp16",
                      help="fp16 for V100 (gpuvolta), bf16 for A100 (dgxa100)")
     par.add_argument("--device-map", default="auto",

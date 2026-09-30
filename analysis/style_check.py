@@ -7,16 +7,19 @@
 3. Within-generator AUC of each model: style of the generator is constant
    inside a group, so what is left is real detection.
 """
-import json, sys
+import json, os, sys
 from collections import defaultdict
 
-sys.path.insert(0, "/scratch/pp62/yf1199/code")
-sys.path.insert(0, "/scratch/pp62/yf1199/analysis")
-from nb_probe import NB, load_jsonl
-from bootstrap_ci import auroc
 import pandas as pd
 
-R = "/scratch/pp62/yf1199"
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "code"))
+sys.path.insert(0, HERE)
+from nb_probe import NB, load_jsonl
+from bootstrap_ci import auroc
+from paths import ROOT
+
+R = ROOT
 test = load_jsonl(f"{R}/data_ragtruth/test_qa.jsonl")
 gold = [r["completion"] == "Hallucinated" for r in test]
 gen = [r["type"] for r in test]

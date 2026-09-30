@@ -24,6 +24,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 sys.path.insert(0, os.path.dirname(__file__))
 from prepare_data import build_prompt
 from evaluate import LABELS, POSITIVE, label_scores, load_jsonl, metrics
+from paths import ROOT, MODEL
 
 
 def parse(p):
@@ -35,9 +36,9 @@ def parse(p):
 
 def main():
     par = argparse.ArgumentParser()
-    par.add_argument("--model", default="/scratch/pp62/models/Qwen3-8B")
-    par.add_argument("--adapter", default="/scratch/pp62/yf1199/output/qwen3-8b-lora/final")
-    par.add_argument("--test", default="/scratch/pp62/yf1199/data/test.jsonl")
+    par.add_argument("--model", default=MODEL)
+    par.add_argument("--adapter", default=f"{ROOT}/output/qwen3-8b-lora/final")
+    par.add_argument("--test", default=f"{ROOT}/data/test.jsonl")
     par.add_argument("--out", required=True)
     par.add_argument("--limit", type=int, default=400)
     par.add_argument("--base-only", action="store_true")

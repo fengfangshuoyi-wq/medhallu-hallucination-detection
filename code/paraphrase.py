@@ -18,6 +18,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 sys.path.insert(0, os.path.dirname(__file__))
 from prepare_data_v2 import load_rows
+from paths import ROOT, MODEL
 
 SYSTEM = ("You rewrite short biomedical statements. Rewrite the statement in "
           "your own words and sentence structure. Keep every claim, finding, "
@@ -31,9 +32,9 @@ LIMITS = {"train": 4500, "val": 300, "test": None}
 
 def main():
     par = argparse.ArgumentParser()
-    par.add_argument("--model", default="/scratch/pp62/models/Qwen3-8B")
-    par.add_argument("--src", default="/scratch/pp62/yf1199/data")
-    par.add_argument("--out", default="/scratch/pp62/yf1199/data_v3/paraphrases.jsonl")
+    par.add_argument("--model", default=MODEL)
+    par.add_argument("--src", default=f"{ROOT}/data")
+    par.add_argument("--out", default=f"{ROOT}/data_v3/paraphrases.jsonl")
     par.add_argument("--batch-size", type=int, default=96)
     par.add_argument("--max-new-tokens", type=int, default=160)
     par.add_argument("--train-rows", type=int, default=LIMITS["train"],

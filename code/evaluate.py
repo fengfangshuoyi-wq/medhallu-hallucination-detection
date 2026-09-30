@@ -18,6 +18,7 @@ from collections import defaultdict
 import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from paths import ROOT, MODEL
 
 LABELS = ["Not Hallucinated", "Hallucinated"]
 POSITIVE = "Hallucinated"        # the class we report precision/recall for
@@ -53,10 +54,10 @@ def metrics(tp, fp, tn, fn):
 
 def main():
     par = argparse.ArgumentParser()
-    par.add_argument("--model", default="/scratch/pp62/models/Qwen3-8B")
-    par.add_argument("--adapter", default="/scratch/pp62/yf1199/output/qwen3-8b-lora/final")
-    par.add_argument("--test", default="/scratch/pp62/yf1199/data/test.jsonl")
-    par.add_argument("--out", default="/scratch/pp62/yf1199/output/eval_results.json")
+    par.add_argument("--model", default=MODEL)
+    par.add_argument("--adapter", default=f"{ROOT}/output/qwen3-8b-lora/final")
+    par.add_argument("--test", default=f"{ROOT}/data/test.jsonl")
+    par.add_argument("--out", default=f"{ROOT}/output/eval_results.json")
     par.add_argument("--limit", type=int, default=None)
     par.add_argument("--base-only", action="store_true",
                      help="skip the adapter, to measure the untuned baseline")

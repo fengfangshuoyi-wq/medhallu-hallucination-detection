@@ -27,9 +27,10 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(__file__))
 from prepare_data import build_prompt
+from paths import ROOT
 
-SRC = "/scratch/pp62/yf1199/data"
-OUT = "/scratch/pp62/yf1199/data_v2"
+SRC = f"{ROOT}/data"
+OUT = f"{ROOT}/data_v2"
 SEED = 42
 STOP = set("the a an of in and or to is are was were be for with on by as at does do "
            "did can what which how whether from that this than after among".split())

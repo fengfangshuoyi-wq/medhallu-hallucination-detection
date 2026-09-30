@@ -1,5 +1,16 @@
-import json, re, statistics as st, collections
-D="/scratch/pp62/yf1199/data/"
+"""First diagnosis of the Week 7 result (v1, 99.4%).
+
+Checks train/test overlap (questions, knowledge, answers) and simple answer
+surface statistics per label (length, yes/no start, trailing period), plus a
+length-only baseline. Found: no leakage, but ground-truth answers are longer
+and a length threshold alone reaches 71.7% -- the first sign of a shortcut.
+"""
+import collections, json, os, re, statistics as st, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "code"))
+from paths import ROOT
+D=f"{ROOT}/data/"
 def load(p): return [json.loads(l) for l in open(D+p)]
 def parse(p):
     q=p.split("### Question:\n")[1].split("\n\n### Knowledge")[0]

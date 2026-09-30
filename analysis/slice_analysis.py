@@ -9,10 +9,11 @@ Usage: python3 analysis/slice_analysis.py [eval_json ...]
 """
 import glob, json, os, sys
 
-sys.path.insert(0, "/scratch/pp62/yf1199/code")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "code"))
 from nb_probe import NB, load_jsonl
+from paths import ROOT
 
-ROOT = "/scratch/pp62/yf1199"
 SLICES = {"clean": ("para_gt", "para_hall"), "hard": ("gt", "swapped_gt"),
           "original": ("gt", "hallucinated"), "all": None}
 

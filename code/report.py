@@ -7,6 +7,7 @@ accuracy is balanced accuracy:
   original  gt       vs hallucinated the v1 benchmark
 """
 import glob, json, os, sys
+from paths import ROOT
 
 SLICES = {"clean": ("para_gt", "para_hall"),
           "hard": ("gt", "swapped_gt"),
@@ -15,7 +16,7 @@ TYPES = ["gt", "para_gt", "hallucinated", "para_hall", "swapped_gt"]
 
 
 def main():
-    files = sys.argv[1:] or sorted(glob.glob("/scratch/pp62/yf1199/output/eval_*_on_test_v3.json"))
+    files = sys.argv[1:] or sorted(glob.glob(f"{ROOT}/output/eval_*_on_test_v3.json"))
     head = f"{'model':<10}" + "".join(f"{t:>13}" for t in TYPES) + \
            "".join(f"{s:>10}" for s in SLICES)
     print(head)

@@ -17,9 +17,10 @@ import json, os, random, shutil, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from nb_probe import NB, load_jsonl
+from paths import ROOT
 
-SRC = "/scratch/pp62/yf1199/data_v3"
-OUT = "/scratch/pp62/yf1199/data_v3b"
+SRC = f"{ROOT}/data_v3"
+OUT = f"{ROOT}/data_v3b"
 KEEP_PER_LABEL = 4000
 SEED = 42
 

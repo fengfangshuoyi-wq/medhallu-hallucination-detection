@@ -6,8 +6,10 @@ Prints each model's AUC with CI, and the CI of (model - reference).
 Usage: python3 analysis/bootstrap_ci.py [ref_model]   (default ref: v1)
 """
 import json, os, random, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "code"))
+from paths import ROOT
 
-ROOT = "/scratch/pp62/yf1199"
 MODELS = ["base", "v1", "v2", "v3", "v3full", "v4rt", "v4"]
 TESTS = {"ragtruth": "data_ragtruth/test_qa.jsonl", "halubench": "data_halubench/test.jsonl"}
 B = 1000

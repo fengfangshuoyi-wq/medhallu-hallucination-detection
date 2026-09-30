@@ -27,9 +27,10 @@ from collections import Counter
 
 sys.path.insert(0, os.path.dirname(__file__))
 from prepare_data_v2 import load_rows, nearest_neighbours, ex, SRC
+from paths import ROOT
 
-PARA = "/scratch/pp62/yf1199/data_v3/paraphrases.jsonl"
-OUT = os.environ.get("DATA_V3_OUT", "/scratch/pp62/yf1199/data_v3")
+PARA = f"{ROOT}/data_v3/paraphrases.jsonl"
+OUT = os.environ.get("DATA_V3_OUT", f"{ROOT}/data_v3")
 SEED = 42
 BAD = ("rewritten", "statement:", "here is", "i cannot", "sure,")
 

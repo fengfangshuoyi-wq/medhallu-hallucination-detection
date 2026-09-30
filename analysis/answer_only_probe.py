@@ -1,8 +1,11 @@
 """Answer-only probe: can labels be predicted WITHOUT question/knowledge?
 Multinomial naive Bayes on answer unigrams+bigrams, trained on train.jsonl,
 tested on test.jsonl (different source config). Pure python, no sklearn."""
-import json, math, re, collections, sys
-D = sys.argv[1] if len(sys.argv) > 1 else "/scratch/pp62/yf1199/data/"
+import json, math, re, collections, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "code"))
+from paths import ROOT
+D = sys.argv[1] if len(sys.argv) > 1 else f"{ROOT}/data/"
 def ans(p): return p.split("### Answer:\n")[1].split("\n\n### Response")[0]
 def feats(a):
     w = re.findall(r"[a-z0-9]+|[^\sa-z0-9]", a.lower())

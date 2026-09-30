@@ -20,8 +20,9 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(__file__))
 from prepare_data import build_prompt
+from paths import ROOT
 
-R = "/scratch/pp62/yf1199"
+R = ROOT
 MED_TRAIN = f"{R}/data_v3full/train.jsonl"
 MED_VAL = f"{R}/data_v3/val.jsonl"
 N_MED = 8000
