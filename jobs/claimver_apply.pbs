@@ -1,0 +1,22 @@
+#!/bin/bash
+# Apply the 5 fold claim verifiers (CV ensemble) to the claims of the three
+# test sets; RAGTruth test is in-domain for these verifiers, HaluBench and
+# MedHallu are held out.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=03:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N claimver_apply
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+A="output/claimver/lora_fold0/final output/claimver/lora_fold1/final output/claimver/lora_fold2/final output/claimver/lora_fold3/final output/claimver/lora_fold4/final"
+python3 code/claims_reverify.py --adapters $A --test data_halubench/test.jsonl --claims output/claims/full_halubench.jsonl --out output/claims/full_halubench_ft.jsonl
+python3 code/claims_reverify.py --adapters $A --test data_ragtruth/test_qa.jsonl --claims output/claims/full_ragtruth.jsonl --out output/claims/full_ragtruth_ft.jsonl
+[ -f output/claims/full_test_v3.jsonl ] && python3 code/claims_reverify.py --adapters $A --test data_v3/test_v3.jsonl --claims output/claims/full_test_v3.jsonl --out output/claims/full_test_v3_ft.jsonl
+echo DONE

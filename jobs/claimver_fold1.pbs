@@ -1,0 +1,21 @@
+#!/bin/bash
+# Claim verifier, 5-fold grouped CV on RAGTruth train: fold 1 is validation,
+# the other four folds train. Then fold 1 is scored with this adapter only.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=02:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N claimver_f1
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+OUT=output/claimver/lora_fold1
+python3 code/train_lora.py --precision bf16 --data-dir data_claimver/fold1 --output $OUT \
+    --epochs 1 --batch-size 4 --grad-accum 4 --max-length 2048 --seed 42
+python3 code/claims_reverify.py --adapters $OUT/final --fold-val 1 --out output/claimver/fold1_val.jsonl
+echo DONE

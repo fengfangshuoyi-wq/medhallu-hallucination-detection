@@ -1,0 +1,19 @@
+#!/bin/bash
+# Re-verify full HaluBench claims with evidence focusing (claims reused).
+# verification, factuality, numeric reason-then-score).
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=64GB
+#PBS -l walltime=02:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N claims_hb_focus
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+mkdir -p output/claims
+python3 code/claims_run.py --test data_halubench/test.jsonl --numeric-reasoning --focus --reuse-claims output/claims/full_halubench.jsonl --out output/claims/full_halubench_focus.jsonl
+echo DONE

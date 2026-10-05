@@ -1,0 +1,20 @@
+#!/bin/bash
+# Claim-level pipeline, pilot: ~200 answers per benchmark to debug prompts and parsing.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=64GB
+#PBS -l walltime=01:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N claims_pilot2
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+mkdir -p output/claims
+python3 code/claims_run.py --test data_v3/test_v3.jsonl --limit 200 --numeric-reasoning --out output/claims/pilot2_test_v3.jsonl
+python3 code/claims_run.py --test data_ragtruth/test_qa.jsonl --limit 150 --numeric-reasoning --out output/claims/pilot2_ragtruth.jsonl
+python3 code/claims_run.py --test data_halubench/test.jsonl --stride 9 --numeric-reasoning --out output/claims/pilot2_halubench.jsonl
+echo DONE
