@@ -112,9 +112,18 @@ run costs 90–230 SU (≈ 1–2.5 H100-hours).
   cannot verify computed numbers.
 - Single run per configuration except v3 (3 seeds).
 
-## Next (Week 9, MED-45)
+## Week 9 (MED-45): claim-level detection with probability output
 
-Claim-level verification: split the answer into (subject, relation, object)
-triples with qualifiers (population, comparison, value/unit, negation,
-certainty), check each against the knowledge, and flag the answer if any
-triple is unsupported. Compared against v4 on the same test sets.
+Answer → atomic claims (triple + qualifiers) → each claim verified against the
+evidence with label probabilities → numeric claims reason-then-score →
+calibrated p_hallucination (5-fold grouped CV). Zero-shot claim checking
+reaches **0.827 AUC on unseen HaluBench** (v4: 0.775; DROP 0.77 vs 0.50).
+A claim verifier fine-tuned with 5-fold CV on RAGTruth gains in-domain
+(0.878 claim AUC) but not on unseen data. Details, iterations and the
+interface for the Confidence module: [`analysis/FINDINGS_WEEK9.md`](analysis/FINDINGS_WEEK9.md).
+
+```bash
+python3 code/claims_run.py --test data_halubench/test.jsonl --numeric-reasoning --focus --out output/claims/hb.jsonl
+python3 analysis/claims_eval.py hb data_halubench/test.jsonl output/claims/hb.jsonl output/eval_v4_on_halubench.json
+python3 analysis/claims_final.py        # all variants x all test sets
+```
