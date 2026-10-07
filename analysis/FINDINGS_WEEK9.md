@@ -82,3 +82,47 @@ Single base model (Qwen3-8B) for extraction, verification and paraphrase;
 English only; MedHallu "ground truth" is the paper's own conclusion and can go
 beyond the provided abstract; reasoning R not tested (datasets have none).
 Cost: ≈2.5–6 s GPU per answer (extraction dominates); full runs ≈ 4 GPU-h.
+
+## Addendum: accuracy, medical-only evidence, CovidQA (2026-10-07)
+
+### Accuracy (`analysis/accuracy_table.py`)
+"cv" = logistic calibrator and decision threshold fitted on four folds,
+applied to the fifth (5-fold grouped CV, out-of-fold numbers only).
+
+| | HaluBench (unseen) acc, default → cv | MedHallu original (50/50) acc, default → cv | RAGTruth (18% H) balanced acc, default → cv |
+|---|---|---|---|
+| untuned base | 62.1% → 64.0% | 72.0% → 83.1% | 68.3% → 68.1% |
+| v4 (Week 8) | 66.7% → 70.0% | 98.3% → 98.2%¹ | 83.5% → 86.8%¹ |
+| claims, zero-shot | **77.0% → 80.3%** | 75.5% → 81.9% | 69.6% → 72.4% |
+| claims + answer-level fused | – → 80.5% | – → 85.4% | – → 72.7% |
+
+¹ in-domain for v4. On RAGTruth, always answering "not hallucinated" already
+gives 81.7% accuracy, hence balanced accuracy. The untuned base ranks well
+(MedHallu AUC 0.903) but over-flags (P(H) > 0.5 for 71% of answers, true rate
+50%): threshold 0.5 gives 72.0%, threshold 0.7 gives 83.9%. AUC is therefore
+the primary metric for comparing detectors; calibrated accuracy for deployment.
+
+### Medical-only evidence is weaker than the headline
+Most of the HaluBench gain comes from the non-medical numeric subsets (DROP,
+FinanceBench). On the unseen **medical** subsets the claim pipeline does not
+beat v4: CovidQA 0.931 vs 0.980, PubMedQA 0.893 vs 0.902 (AUC). A medical-only
+claim of improvement needs an unseen medical benchmark (candidates: HealthVer,
+SciFact — check for structural shortcuts first — FactPICO, our own agent's
+answers).
+
+### Why CovidQA trails v4
+1. Dataset shortcut: every correct CovidQA answer is a verbatim span of the
+   passage, against 24% of hallucinated ones; the rule "not a verbatim span →
+   hallucinated" alone reaches AUC 0.882. v4's 0.98 likely benefits from it.
+2. Real weakness of claim extraction on list answers (median 7 words, 74% start
+   mid-sentence): the question's predicate is copied onto each item ("diabetes
+   *most profoundly* influenced MERS outcomes"), which the evidence does not
+   support item by item. 8 of 250 correct answers are strongly over-flagged.
+   Fix to try: keep list answers as one joint claim and do not copy superlatives
+   from the question.
+
+### Known limitation of claim checking
+It checks whether each claim is supported by the evidence, not whether the
+answer addresses the question; "misinterpretation of the question" (76% of
+MedHallu hallucinations) is better caught by answer-level judgement, which is
+why fusing the two helps.
