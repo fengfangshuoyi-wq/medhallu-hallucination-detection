@@ -1,7 +1,7 @@
 # CLAUDE.md — 医学幻觉检测项目（Yiyan Fang / ANU MedicalAIAgent / S3）
 
 > 给新会话的 Claude：先完整读完本文件。用户是 Yiyan Fang（Jira 显示名），**用中文交流**。
-> 最后更新：2026-10-13（LIME 排队中，v5 计划已确定）。
+> 最后更新：2026-10-13（LIME 排队中；v5 第 1 步已提交，见第 6 节“v5 进度”）。
 
 ---
 
@@ -136,6 +136,12 @@ tmp/               临时文件和缓存
 - **评估**："留一个数据集"交叉验证——每次留出一整个数据集不参与训练，在留出的数据集上测试（MedHallu、HaluBench 医学子集、RAGTruth 轮流）；最终把原版核对结果和 v5 核对结果都作为校准器的输入（core-3 特征思路），由校准器决定权重；用 LIME 检查 v5。
 - 算力估计：反事实生成约 1 GPU 小时；留一数据集训练约 4–6 GPU 小时；重新核对测试集约 2 GPU 小时；LIME 约 1 GPU 小时。
 - **注意**：GPU 队列很忙时作业可能排队数小时，提前提交；所有缓存指定到 `tmp/`。
+
+### v5 进度（2026-10-13 20:40）
+- **第 1 步 生成反事实数据**：`code/v5_counterfactual.py`，作业 `jobs/v5_counterfactual.pbs`，**作业号 181143360**（排队中；先跑 20 条冒烟测试再跑全量）。3000 篇训练摘要 + 300 篇验证摘要（data/train、data/val = pqa_artificial；已核对与所有测试集无重叠）。每篇挑一句结果句 → 说法 + 只改一处事实的假说法（改动类型 number/direction/population/negation/strength，number/direction 权重 ×2）→ 两者用 v3 同一改写 prompt 改写 → 存与标签无关的蕴含检查分数。输出 `data_v5/cf_gen.jsonl`。
+- **第 2 步（CPU，登录节点）**：`python3 code/v5_prepare.py` → 过滤、配“没提到”（一半相关摘要 rank 3–20、一半随机）、每篇 A/B/C 各 1 条；捷径探针（只看说法 TF-IDF、词重叠、缺失数字、长度）写入 `analysis/v5_cf_probe.json`；人工抽查样本 `analysis/v5_cf_sample.md`（给用户看）；训练混合 `data_v5/full`（RAGTruth 全部 + 反事实）和 `data_v5/cf`（只反事实 = 留出 RAGTruth）。“留出 MedHallu”= 已有的 MED-64 RAGTruth-only 5 折集成，不再重训。
+- **第 3 步**：探针和抽查通过后再提交 `jobs/v5_train_full.pbs`、`jobs/v5_train_cf.pbs`（训练 + 对三个测试集重新核对，输出 `output/v5/`）。超参与 MED-64 相同（1 epoch，4×4，lr 1e-4，r16）。
+- **第 4 步**：校准器同时输入原版核对和 v5 核对特征（core-3 思路），比较留一数据集结果；用 LIME 检查 v5。
 
 ## 7. 其他待办
 

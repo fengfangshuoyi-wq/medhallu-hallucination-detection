@@ -1,0 +1,25 @@
+#!/bin/bash
+# v5 claim verifier, mix "full" (see code/v5_prepare.py), then re-verify the
+# claims of the three test sets with it.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=03:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N v5_full
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+OUT=output/v5/lora_full
+python3 code/train_lora.py --precision bf16 --data-dir data_v5/full --output $OUT \
+    --epochs 1 --batch-size 4 --grad-accum 4 --max-length 2048 --seed 42
+A=$OUT/final
+python3 code/claims_reverify.py --adapters $A --test data_halubench/test.jsonl --claims output/claims/full_halubench.jsonl --out output/v5/full_halubench.jsonl
+python3 code/claims_reverify.py --adapters $A --test data_ragtruth/test_qa.jsonl --claims output/claims/full_ragtruth.jsonl --out output/v5/full_ragtruth.jsonl
+python3 code/claims_reverify.py --adapters $A --test data_v3/test_v3.jsonl --claims output/claims/full_test_v3.jsonl --out output/v5/full_test_v3.jsonl
+echo DONE
