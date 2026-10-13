@@ -104,15 +104,16 @@ tmp/               临时文件和缓存
 `max_lo_unsup, mean_lo_unsup, max_lo_con, max_lo_nm, max_lo_risk, nor_unsup, nor_risk, max_lo_false, n_claims, max_lo_unsup_direct, max_lo_unsup_reasoned`
 （lo = 对数几率；nor = noisy-OR；risk = P(矛盾)+P(没提到)×P(事实错误)；数字说法默认用直接+推理平均。）构造原则：5 种说法级信号 × 汇总方式（max/mean/noisy-OR）+ 说法数量。先例：SummaC、AlignScore、FActScore、RAGTruth 定义、Platt scaling、Wolpert stacking；factuality/两视图/说法数量为自行设计 → 用 SHAP 验证。
 
-## 4. 进行中：SHAP 特征选择（2026-10-13 开始）
+## 4. 已完成：SHAP 特征选择（2026-10-13）
 
-- 脚本：`analysis/shap_features.py`（14 个特征 = 11 + base_margin + answer_words + yes_no_start；LR 与梯度提升树；5 折分组交叉验证；SHAP 只在留出折上算；嵌套特征选择：每折只用训练部分排序）。
-- 已在 Gadi 后台运行（nohup），日志 `tmp/shap_run.log`。完成后输出：`analysis/shap_results.json`、`analysis/figs/shap_bar_*.png`、`shap_beeswarm_*.png`、`shap_selection_*.png`。
-- 新会话第一步：检查是否跑完（`pgrep -f analysis/shap_features.py`；看日志末尾），解读结果：重要特征排序、相关特征分组、表面特征占比（捷径检查）、选择曲线、三个数据集排序一致性；然后写入 FINDINGS_WEEK9 或新的 FINDINGS 文件并提交。
+- 脚本 `analysis/shap_features.py`，结论 `analysis/FINDINGS_SHAP.md`，结果 `analysis/shap_results.json`，图 `analysis/figs/shap_*.png`。
+- 结论：①11 个说法特征高度冗余（MedHallu 1 个特征就达到全集 AUC）；②核心 3 个信号在每个数据集每一折都入选前 5：base_margin（答案级）、mean_lo_unsup、max_lo_unsup_reasoned；③事实性特征贡献小；④**校准器存在长度捷径**：answer_words 在三个数据集都是前 3，单独 AUC 0.66/0.69/0.50，部署时不应使用表面特征；⑤不同数据集特征排序一致性仅 0.66–0.68，需在目标领域重新校准。
+- 推荐部署 core-3 校准器（AUC：MedHallu 0.940、RAGTruth 0.783、HaluBench 0.854，与 12 特征相差 ≤0.009）。
+- 注意：用 `pgrep -f <脚本名>` 检查进程时会匹配到 ssh 命令本身，曾因此误报"仍在运行"；改用 `ps -u yf1199 -o pid,etime,cmd | grep <脚本> | grep -v grep` 并检查输出文件时间。
 
 ## 5. 待办 / 下一步（按优先级）
 
-1. 完成并解读 SHAP 特征选择（上一节）。
+1. 把 SHAP 结论（core-3 校准器、长度捷径）写进汇报 / PPT；需要时用 core-3 重新生成最终结果表。
 2. 用 LIME / SHAP 解释 v1 vs v4 vs 基座在 100–200 条 MedHallu 样本上"看了哪些词"（直观展示文风捷径），约 2–4 GPU 小时。
 3. 在**没见过的医学数据集**上验证：HealthVer（说法 + PubMed 证据三分类）、FactPICO（LLM 生成的 RCT 摘要，专家标注），SciFact 需先跑捷径探针；最好加用户团队 agent 的 200–300 条人工标注（也用于校准）。
 4. 修复列表式答案的拆解规则（整体保留，不套用问题里的"最"），先在 CovidQA 500 条上验证。
