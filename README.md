@@ -4,7 +4,7 @@ Fine-tuning Qwen3-8B (LoRA) to decide whether an answer is supported by a
 knowledge passage, and finding out what such a detector really learns.
 
 Author: Yiyan Fang · ANU MedicalAIAgent, epic MED-8 (S3 Citation & Hallucination)
-Compute: NCI Gadi, `gpuhopper` (1× H100 per job), project `pp62`
+Compute: NCI Gadi, `gpuhopper` (1× H200 141 GB per job), project `pp62`
 
 ## Summary
 
@@ -101,7 +101,7 @@ CC-BY-NC-2.0). Seeds are fixed (data 42; training `--seed`, default 42).
 
 Resource use per job type and the next-phase estimate:
 [`analysis/GADI_USAGE.md`](analysis/GADI_USAGE.md). A full train + evaluate
-run costs 90–230 SU (≈ 1–2.5 H100-hours).
+run costs 90–230 SU (≈ 1–2.5 GPU-hours).
 
 ## Limitations
 
