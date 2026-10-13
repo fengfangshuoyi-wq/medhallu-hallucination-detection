@@ -1,7 +1,7 @@
 # CLAUDE.md — 医学幻觉检测项目（Yiyan Fang / ANU MedicalAIAgent / S3）
 
 > 给新会话的 Claude：先完整读完本文件。用户是 Yiyan Fang（Jira 显示名），**用中文交流**。
-> 最后更新：2026-10-13。
+> 最后更新：2026-10-13（LIME 排队中，v5 计划已确定）。
 
 ---
 
@@ -111,16 +111,42 @@ tmp/               临时文件和缓存
 - 推荐部署 core-3 校准器（AUC：MedHallu 0.940、RAGTruth 0.783、HaluBench 0.854，与 12 特征相差 ≤0.009）。
 - 注意：用 `pgrep -f <脚本名>` 检查进程时会匹配到 ssh 命令本身，曾因此误报"仍在运行"；改用 `ps -u yf1199 -o pid,etime,cmd | grep <脚本> | grep -v grep` 并检查输出文件时间。
 
-## 5. 待办 / 下一步（按优先级）
+## 5. 进行中：LIME 分析（2026-10-13 提交）
 
-1. 把 SHAP 结论（core-3 校准器、长度捷径）写进汇报 / PPT；需要时用 core-3 重新生成最终结果表。
-2. 用 LIME / SHAP 解释 v1 vs v4 vs 基座在 100–200 条 MedHallu 样本上"看了哪些词"（直观展示文风捷径），约 2–4 GPU 小时。
-3. 在**没见过的医学数据集**上验证：HealthVer（说法 + PubMed 证据三分类）、FactPICO（LLM 生成的 RCT 摘要，专家标注），SciFact 需先跑捷径探针；最好加用户团队 agent 的 200–300 条人工标注（也用于校准）。
-4. 修复列表式答案的拆解规则（整体保留，不套用问题里的"最"），先在 CovidQA 500 条上验证。
-5. 其他想法：更强的核对模型（Qwen3-14B/32B）+ 只在拿不准时推理；留一个数据集交叉验证；知识图谱用于 Factuality 层；与 Chajie 对齐接口并画风险-覆盖率曲线。
-6. 用户已放弃 LoRA 秩研究课题（ReLoRA/SRLoRA），不要再推进。
+- **为什么做**：导师建议用 LIME / SHAP；用来直观展示"模型看的是答案文风还是资料"。
+- 脚本：`code/lime_explain.py`（主程序）、`analysis/lime_report.py`（汇总 + 出图）、作业 `jobs/lime_answerlevel.pbs`。
+- **作业号 181136829**（gpuhopper），提交于 2026-10-13 19:15。截至 20:09 仍在排队：原因是 Gadi 所有 GPU 队列都满（gpuhopper 排队 428 / 运行 42），不是代码问题。不要换队列（gpuvolta、dgxa100 同样拥挤）。
+- 设置：MedHallu test_v3 原始切片随机 50 个问题 × {正确, 幻觉} = 100 条；模型 = 原版基座 / v1 / v4（同一基座 + PEFT 多 adapter，基座用 `disable_adapter()`）；打分 = 最后位置 logit("Hall"=71845) − logit("Not"=2623)；LIME 用 `lime.lime_base.LimeBase`，特征 = 答案词 + 资料词，每条 500 次扰动，核函数 sqrt(exp(−d²/25²))。作业先跑 1 题 × 20 次的冒烟测试。
+- 输出：`output/lime/answerlevel.jsonl`、`analysis/lime_results.json`、`analysis/figs/lime_evidence_share.png`、`lime_example.png`。
+- 检查是否完成：`qstat 181136829`（返回非 0 = 已结束）；日志 `lime_answer.o181136829` / `.e181136829`（结束后移到 `logs/`）。
+- **LIME 完成后要做的事**：
+  1. 读 `lime_answer.o181136829` 末尾的汇总表：每个模型的"资料归因占比"、"答案/资料每词贡献比"、"文风词占答案归因比例"、LIME R²，以及把答案推向"幻觉"最多的词。
+  2. 预期：v1 资料归因占比最低、文风词占比最高（Week 8 文风捷径的直观证据）；v4 和基座更多看资料。如果结果不符合预期，如实报告，并检查 LIME R²（太低说明局部线性拟合不可靠）。
+  3. 写 `analysis/FINDINGS_LIME.md`，把图 `lime_evidence_share.png` 和 `lime_example.png` 给用户看；结论更新到本文件；`git add` 结果和图并推送。
+  4. 之后用同一套 LIME 脚本检查 **v5**（见下节），确认微调后的核对模型主要看资料、不看说法措辞。
 
-## 6. Jira 记录规则（已完成的任务）
+## 6. 下一步：v5（多来源 + 反事实数据微调的说法核对模型）
+
+- **背景**：导师要求方法中必须包含微调，不能只用原版基座。三元组框架保留，**只微调"逐条核对"这一步**（输入资料 + 一条说法，输出 A 支持 / B 矛盾 / C 没提到）；拆解等其他步骤仍用原版 Qwen3-8B。
+- **命名**：v1–v4 = 答案级微调模型；MED-64 的核对模型（只用 RAGTruth、5 折交叉验证，换数据集变差，未采用）；新的叫 **v5**（不要叫"核对模型 v2"）。
+- **训练数据（用户已确认）**：
+  1. RAGTruth 说法级标签（已有，`data_claimver/all.jsonl`，23,264 条）；
+  2. **自建医学反事实数据**：从 MedHallu **训练集**（pqa_artificial，不能用测试集 pqa_labeled）的 PubMed 摘要中选事实句 → 用 Qwen3-8B 改写成说法（标 A 支持）；改掉关键事实（数字、方向如 increased↔decreased、人群、否定）→ 标 B 矛盾；配另一篇摘要 → 标 C 没提到。同一条说法配不同证据，迫使模型看证据。**两个版本都要经过同样的改写**，生成后用"只看说法"的探针检查有没有改动痕迹之类的捷径，并抽样人工检查。
+- **不用的数据集（用户已决定）**：SciFact（已删除；太旧、说法是人写的）、HealthVer（无许可证、太旧）、Med-HEAL（需 MIMIC-IV / PhysioNet 资格，标签主要由 GPT-4o 判定，只有 BioMistral 一个生成模型，成本高收益低）。
+- **评估**："留一个数据集"交叉验证——每次留出一整个数据集不参与训练，在留出的数据集上测试（MedHallu、HaluBench 医学子集、RAGTruth 轮流）；最终把原版核对结果和 v5 核对结果都作为校准器的输入（core-3 特征思路），由校准器决定权重；用 LIME 检查 v5。
+- 算力估计：反事实生成约 1 GPU 小时；留一数据集训练约 4–6 GPU 小时；重新核对测试集约 2 GPU 小时；LIME 约 1 GPU 小时。
+- **注意**：GPU 队列很忙时作业可能排队数小时，提前提交；所有缓存指定到 `tmp/`。
+
+## 7. 其他待办
+
+1. 把 SHAP 结论（core-3 校准器、长度捷径）和 LIME 结论写进汇报 / PPT。
+2. 修复列表式答案的拆解规则（整体保留，不套用问题里的"最"），先在 CovidQA 500 条上验证。
+3. 最有价值的医学测试集是用户团队 agent 自己的输出（200–300 条人工标注，也用于校准）——需要用户和组长 / 导师商量。
+4. 其他想法：更强的核对模型（Qwen3-14B/32B）+ 只在拿不准时推理；知识图谱用于 Factuality 层；与 Chajie 对齐接口并画风险-覆盖率曲线。
+5. 用户已放弃 LoRA 秩研究课题（ReLoRA/SRLoRA），不要再推进。
+6. 未决小事：Week 8 / Week 9 的 PPT 只在本地会话文件夹（建议上传到 Gadi `docs/` 并推送）；Jira MED-43 / MED-45 的 "FinanceBench near chance" 措辞是否修正。
+
+## 8. Jira 记录规则（已完成的任务）
 
 - 格式：Objective / Work / Result / Done when + 末尾 Contribution 段，英文。
 - Contribution 公式（仿照 Chajie）：
@@ -136,14 +162,14 @@ tmp/               临时文件和缓存
 - 已有任务：MED-40（W7, 504）、MED-41（480）、MED-42（576）、MED-43（648）、MED-44（200）、MED-45（W9 设计+试跑, 360）、MED-64（5 折核对模型, 576）、MED-65（最终评测与接口, 441）、MED-66（迭代1, 280）、MED-67（迭代2 数字, 288）、MED-68（迭代3 聚焦, 196）。均为"已完成"，Sprint 2。
 - 已知 Jira 文本问题：MED-43/MED-45 曾写 "FinanceBench near chance"（实际 0.69–0.70），用户尚未决定是否修正。
 
-## 7. 其他产出与位置
+## 9. 其他产出与位置
 
 - **PPT**：`Week8-YiyanFang.pptx`、`Week9-YiyanFang.pptx`（8 页，含 CovidQA 解释页和精确率页）只保存在本地会话文件夹里，**删除会话会一起删除**，建议用户另存；尚未上传到 Gadi / GitHub。
 - 报告：`analysis/FINDINGS.md`（Week 7–8）、`analysis/FINDINGS_WEEK9.md`（含 2026-10-07 附录：准确率、医学证据、CovidQA）、`analysis/GADI_USAGE.md`（资源预估）。
 - 关键脚本：`analysis/final_report.py`、`claims_final.py`、`accuracy_table.py`、`bootstrap_ci.py`、`style_check.py`、`slice_analysis.py`、`answer_only_probe.py`、`code/nb_probe.py`。
 - SU 用量：项目 pp62 季度额度 106 KSU；用户累计约 3.5 KSU（截至 W9）。
 
-## 8. 常用命令
+## 10. 常用命令
 
 ```bash
 # 激活环境（Gadi）

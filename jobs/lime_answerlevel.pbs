@@ -1,0 +1,20 @@
+#!/bin/bash
+# LIME explanations of base / v1 / v4 on 100 MedHallu answers (50 questions x {correct, hallucinated}).
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=64GB
+#PBS -l walltime=02:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N lime_answer
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/lime_explain.py --n-questions 1 --samples 20 --out output/lime/smoke.jsonl
+python3 code/lime_explain.py --n-questions 50 --samples 500
+python3 analysis/lime_report.py
+echo DONE
