@@ -45,7 +45,8 @@
 ## 1. 项目概述
 
 - **任务**：医学问答的幻觉检测——给定问题、资料（knowledge/evidence）、答案，判断答案是否有幻觉。
-- **团队框架**（组长）：Reasoning f(Q,E)→(R,A)（组长）；**Hallucination (E,R,A)→H（用户）**；Confidence g(Q,E,R,A,S)→C（Chajie，决定交付/转人工）；Retrieval（Mark）。用户的输出 H 是 Confidence 的输入信号，因此应输出**校准后的概率**，并区分 Faithfulness（是否忠于资料）和 Factuality（事实是否正确）。
+- **团队框架**（组长）：Reasoning f(Q,E)→(R,A)（组长）；**Hallucination (E,R,A)→H（用户）**；Confidence g(Q,E,R,A,S)→C（Chajie，决定交付/转人工）；Retrieval（Mark）。用户的输出 H 是 Confidence 的输入信号，因此应输出**校准后的概率**。
+- **幻觉定义（用户 2026-10-13 确定）**：假设给的证据一定正确；幻觉 = 说法与证据**矛盾**或证据**没提到**（只看 Faithfulness，不评判事实本身对错）。因此打分用 P(不支持) = P(矛盾)+P(没提到) = 1−P(支持)；矛盾/没提到的三分类只为与零样本 prompt 一致和可解释，不影响打分。事实性（Factuality）不在本模块范围内。
 - **计算资源**：NCI Gadi，项目 pp62，队列 gpuhopper（每作业 1 张 H100，约 90 SU / GPU 小时）。Qwen3-8B 基座。
 
 ## 2. 目录结构（`/scratch/pp62/yf1199/`）
@@ -80,7 +81,7 @@ tmp/               临时文件和缓存
   2. 回头核对：问题+答案是否陈述该说法，P<0.5 丢弃。
   3. 核对资料：读取 A/B/C（支持/矛盾/没提到）三个 token 的概率（一次前向，Qwen3 token id 32/33/34）。
   4. 数字说法：先生成≤6 行计算过程，再读 "Verdict:" 后的 A/B/C 概率；与直接判断取平均。
-  5. 事实性（不给资料，A 真/B 假/C 不确定）单独输出，不参与打分。
+  5. 事实性（不给资料，A 真/B 假/C 不确定）单独输出，不参与打分。按 2026-10-13 的幻觉定义已不需要，部署时可以去掉这一步（省一次前向）。
   6. 可选证据聚焦（`--focus`）：最相关 5 句放在前面。
   7. 汇总 + 校准（`analysis/claims_eval.py`）：11 个特征 → 逻辑回归，5 折分组交叉验证（按问题/资料分组）。
 - **大模型不微调**；只训练 12 参数的校准器（多特征 Platt scaling / stacking）。
@@ -107,7 +108,7 @@ tmp/               临时文件和缓存
 ## 4. 已完成：SHAP 特征选择（2026-10-13）
 
 - 脚本 `analysis/shap_features.py`，结论 `analysis/FINDINGS_SHAP.md`，结果 `analysis/shap_results.json`，图 `analysis/figs/shap_*.png`。
-- 结论：①11 个说法特征高度冗余（MedHallu 1 个特征就达到全集 AUC）；②核心 3 个信号在每个数据集每一折都入选前 5：base_margin（答案级）、mean_lo_unsup、max_lo_unsup_reasoned；③事实性特征贡献小；④**校准器存在长度捷径**：answer_words 在三个数据集都是前 3，单独 AUC 0.66/0.69/0.50，部署时不应使用表面特征；⑤不同数据集特征排序一致性仅 0.66–0.68，需在目标领域重新校准。
+- 结论：①11 个说法特征高度冗余（MedHallu 1 个特征就达到全集 AUC）；②核心 3 个信号在每个数据集每一折都入选前 5：base_margin（答案级）、mean_lo_unsup、max_lo_unsup_reasoned；③事实性特征贡献小（且按现定义不应使用：max_lo_false、max_lo_risk、nor_risk 依赖事实性）；④**校准器存在长度捷径**：answer_words 在三个数据集都是前 3，单独 AUC 0.66/0.69/0.50，部署时不应使用表面特征；⑤不同数据集特征排序一致性仅 0.66–0.68，需在目标领域重新校准。
 - 推荐部署 core-3 校准器（AUC：MedHallu 0.940、RAGTruth 0.783、HaluBench 0.854，与 12 特征相差 ≤0.009）。
 - 注意：用 `pgrep -f <脚本名>` 检查进程时会匹配到 ssh 命令本身，曾因此误报"仍在运行"；改用 `ps -u yf1199 -o pid,etime,cmd | grep <脚本> | grep -v grep` 并检查输出文件时间。
 
@@ -148,7 +149,7 @@ tmp/               临时文件和缓存
 1. 把 SHAP 结论（core-3 校准器、长度捷径）和 LIME 结论写进汇报 / PPT。
 2. 修复列表式答案的拆解规则（整体保留，不套用问题里的"最"），先在 CovidQA 500 条上验证。
 3. 最有价值的医学测试集是用户团队 agent 自己的输出（200–300 条人工标注，也用于校准）——需要用户和组长 / 导师商量。
-4. 其他想法：更强的核对模型（Qwen3-14B/32B）+ 只在拿不准时推理；知识图谱用于 Factuality 层；与 Chajie 对齐接口并画风险-覆盖率曲线。
+4. 其他想法：更强的核对模型（Qwen3-14B/32B）+ 只在拿不准时推理；（知识图谱用于 Factuality 层：按现定义不在范围内）；与 Chajie 对齐接口并画风险-覆盖率曲线。
 5. 用户已放弃 LoRA 秩研究课题（ReLoRA/SRLoRA），不要再推进。
 6. 未决小事：Week 8 / Week 9 的 PPT 只在本地会话文件夹（建议上传到 Gadi `docs/` 并推送）；Jira MED-43 / MED-45 的 "FinanceBench near chance" 措辞是否修正。
 
