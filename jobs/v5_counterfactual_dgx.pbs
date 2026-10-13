@@ -1,0 +1,27 @@
+#!/bin/bash
+# v5 step 1: medical counterfactual claims (faithful / one fact changed) from
+# MedHallu pqa_artificial abstracts, both versions paraphrased the same way.
+#PBS -P pp62
+#PBS -q dgxa100
+#PBS -l ncpus=16
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=02:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N v5_cf_dgx
+set -e
+# Twin of a job queued on gpuhopper: run only if that twin has not started.
+# If the twin is still queued, delete it and run here; otherwise exit at once.
+TWIN=181143360
+st=$(/opt/pbs/default/bin/qstat -xf $TWIN 2>/dev/null | awk '/job_state/{print $3}')
+if [ "$st" != "Q" ] && [ "$st" != "H" ]; then echo "twin $TWIN state=$st: not running here"; exit 0; fi
+/opt/pbs/default/bin/qdel $TWIN || { echo "could not delete twin $TWIN (it may have just started): not running here"; exit 0; }
+echo "deleted queued twin $TWIN; running on dgxa100"
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/v5_counterfactual.py --n-train 20 --n-val 0 --out tmp/v5_cf_smoke.jsonl
+python3 code/v5_counterfactual.py
+echo DONE

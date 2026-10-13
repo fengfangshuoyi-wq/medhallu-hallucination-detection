@@ -116,7 +116,8 @@ tmp/               临时文件和缓存
 
 - **为什么做**：导师建议用 LIME / SHAP；用来直观展示"模型看的是答案文风还是资料"。
 - 脚本：`code/lime_explain.py`（主程序）、`analysis/lime_report.py`（汇总 + 出图）、作业 `jobs/lime_answerlevel.pbs`。
-- **作业号 181136829**（gpuhopper），提交于 2026-10-13 19:15。截至 20:09 仍在排队：原因是 Gadi 所有 GPU 队列都满（gpuhopper 排队 428 / 运行 42），不是代码问题。不要换队列（gpuvolta、dgxa100 同样拥挤）。
+- **作业号 181136829**（gpuhopper），提交于 2026-10-13 19:15。截至 20:09 仍在排队：原因是 Gadi 所有 GPU 队列都满（gpuhopper 排队 428 / 运行 42），不是代码问题。
+- **双队列排队（用户 2026-10-14 00:40 同意换板子）**：在 dgxa100（A100 80GB，16 CPU/GPU，**每个项目同时只能跑 1 个作业**）提交了副本 `jobs/lime_answerlevel_dgx.pbs`（**181156451**）和 `jobs/v5_counterfactual_dgx.pbs`（**181156450**）。副本开头有保护：若 gpuhopper 上的原作业仍在排队就 qdel 原作业后自己运行，否则立即退出；反过来 gpuhopper 原作业先开始时，要手动 qdel 对应的 dgxa100 副本。gpuvolta（V100）排队 2000+ 且不支持 bf16，不要用。
 - 设置：MedHallu test_v3 原始切片随机 50 个问题 × {正确, 幻觉} = 100 条；模型 = 原版基座 / v1 / v4（同一基座 + PEFT 多 adapter，基座用 `disable_adapter()`）；打分 = 最后位置 logit("Hall"=71845) − logit("Not"=2623)；LIME 用 `lime.lime_base.LimeBase`，特征 = 答案词 + 资料词，每条 500 次扰动，核函数 sqrt(exp(−d²/25²))。作业先跑 1 题 × 20 次的冒烟测试。
 - 输出：`output/lime/answerlevel.jsonl`、`analysis/lime_results.json`、`analysis/figs/lime_evidence_share.png`、`lime_example.png`。
 - 检查是否完成：`qstat 181136829`（返回非 0 = 已结束）；日志 `lime_answer.o181136829` / `.e181136829`（结束后移到 `logs/`）。
@@ -139,7 +140,7 @@ tmp/               临时文件和缓存
 - **注意**：GPU 队列很忙时作业可能排队数小时，提前提交；所有缓存指定到 `tmp/`。
 
 ### v5 进度（2026-10-13 20:40）
-- **第 1 步 生成反事实数据**：`code/v5_counterfactual.py`，作业 `jobs/v5_counterfactual.pbs`，**作业号 181143360**（排队中；先跑 20 条冒烟测试再跑全量）。3000 篇训练摘要 + 300 篇验证摘要（data/train、data/val = pqa_artificial；已核对与所有测试集无重叠）。每篇挑一句结果句 → 说法 + 只改一处事实的假说法（改动类型 number/direction/population/negation/strength，number/direction 权重 ×2）→ 两者用 v3 同一改写 prompt 改写 → 存与标签无关的蕴含检查分数。输出 `data_v5/cf_gen.jsonl`。
+- **第 1 步 生成反事实数据**：`code/v5_counterfactual.py`，作业 `jobs/v5_counterfactual.pbs`，**作业号 181143360**（gpuhopper，排队中；dgxa100 副本 181156450，见第 5 节“双队列排队”；先跑 20 条冒烟测试再跑全量）。3000 篇训练摘要 + 300 篇验证摘要（data/train、data/val = pqa_artificial；已核对与所有测试集无重叠）。每篇挑一句结果句 → 说法 + 只改一处事实的假说法（改动类型 number/direction/population/negation/strength，number/direction 权重 ×2）→ 两者用 v3 同一改写 prompt 改写 → 存与标签无关的蕴含检查分数。输出 `data_v5/cf_gen.jsonl`。
 - **第 2 步（CPU，登录节点）**：`python3 code/v5_prepare.py` → 过滤、配“没提到”（一半相关摘要 rank 3–20、一半随机）、每篇 A/B/C 各 1 条；捷径探针（只看说法 TF-IDF、词重叠、缺失数字、长度）写入 `analysis/v5_cf_probe.json`；人工抽查样本 `analysis/v5_cf_sample.md`（给用户看）；训练混合 `data_v5/full`（RAGTruth 全部 + 反事实）和 `data_v5/cf`（只反事实 = 留出 RAGTruth）。“留出 MedHallu”= 已有的 MED-64 RAGTruth-only 5 折集成，不再重训。
 - **第 3 步**：探针和抽查通过后再提交 `jobs/v5_train_full.pbs`、`jobs/v5_train_cf.pbs`（训练 + 对三个测试集重新核对，输出 `output/v5/`）。超参与 MED-64 相同（1 epoch，4×4，lr 1e-4，r16）。
 - **第 4 步**：校准器同时输入原版核对和 v5 核对特征（core-3 思路），比较留一数据集结果；用 LIME 检查 v5。

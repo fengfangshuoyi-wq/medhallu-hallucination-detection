@@ -1,0 +1,27 @@
+#!/bin/bash
+# LIME explanations of base / v1 / v4 on 100 MedHallu answers (50 questions x {correct, hallucinated}).
+#PBS -P pp62
+#PBS -q dgxa100
+#PBS -l ncpus=16
+#PBS -l ngpus=1
+#PBS -l mem=64GB
+#PBS -l walltime=03:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N lime_dgx
+set -e
+# Twin of a job queued on gpuhopper: run only if that twin has not started.
+# If the twin is still queued, delete it and run here; otherwise exit at once.
+TWIN=181136829
+st=$(/opt/pbs/default/bin/qstat -xf $TWIN 2>/dev/null | awk '/job_state/{print $3}')
+if [ "$st" != "Q" ] && [ "$st" != "H" ]; then echo "twin $TWIN state=$st: not running here"; exit 0; fi
+/opt/pbs/default/bin/qdel $TWIN || { echo "could not delete twin $TWIN (it may have just started): not running here"; exit 0; }
+echo "deleted queued twin $TWIN; running on dgxa100"
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/lime_explain.py --n-questions 1 --samples 20 --out output/lime/smoke.jsonl
+python3 code/lime_explain.py --n-questions 50 --samples 500
+python3 analysis/lime_report.py
+echo DONE
