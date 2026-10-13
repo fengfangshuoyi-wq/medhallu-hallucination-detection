@@ -1,0 +1,157 @@
+# CLAUDE.md — 医学幻觉检测项目（Yiyan Fang / ANU MedicalAIAgent / S3）
+
+> 给新会话的 Claude：先完整读完本文件。用户是 Yiyan Fang（Jira 显示名），**用中文交流**。
+> 最后更新：2026-10-13。
+
+---
+
+## 0. 必须遵守的规则（最重要）
+
+### 文件与权限
+1. **只能修改 Gadi 上用户自己的项目文件夹 `/scratch/pp62/yf1199/`**。不要在家目录、`/tmp`、其他组员目录写任何东西。
+   - 临时文件放 `/scratch/pp62/yf1199/tmp/`。
+   - 运行任何会导入 matplotlib / shap / numba 的代码前，**必须**设置缓存目录，否则会写进家目录：
+     ```bash
+     export MPLCONFIGDIR=/scratch/pp62/yf1199/tmp/mplconfig XDG_CACHE_HOME=/scratch/pp62/yf1199/tmp/xdg_cache NUMBA_CACHE_DIR=/scratch/pp62/yf1199/tmp/xdg_cache/numba
+     ```
+   - pip 一律加 `--no-cache-dir`。
+2. **共享环境 `/scratch/pp62/envs/medical-ai-py311`**：用户只授权过一次（2026-10-13）安装 shap 0.51.0 和 lime 0.2.0.1（及 22 个依赖，已核实没有改动任何已有包；安装前后包列表在 `tmp/shared_env_before.txt` / `shared_env_after.txt`）。**之后不要再改动共享环境**，除非用户再次明确授权。
+3. 只读的外部路径：`/scratch/pp62/models/Qwen3-8B`（模型）、共享环境（只读使用）。
+4. 历史违规（已修复，引以为戒）：曾往 Gadi `/tmp` 写过临时文件；曾因导入 matplotlib 在 `~/.cache`、`~/.config` 生成字体缓存。都已删除。
+
+### SSH / Gadi
+5. 登录：`ssh -i ~/.ssh/id_ed25519 yf1199@gadi.nci.org.au`（密钥已配置，无需密码）。
+6. **只用一个持久连接（ControlMaster），不要频繁新建 SSH 连接轮询**——曾因每 30–45 秒连一次被登录节点限流约 20 分钟。
+   ```bash
+   ssh -f -N -M -S /tmp/gm.sock -o BatchMode=yes -o ServerAliveInterval=30 -i ~/.ssh/id_ed25519 yf1199@gadi.nci.org.au
+   ssh -S /tmp/gm.sock x '<命令>'      # 之后都复用这个连接
+   ```
+   （`/tmp/gm.sock` 是用户 Mac 本地的 socket，不在 Gadi 上。）
+7. 监控作业用低频轮询（≥90 秒）或 PBS 依赖（`qsub -W depend=afterok:<id>`）。
+8. **绝不替用户输入密码或凭据**（NCI、Atlassian、GitHub 等），需要登录时请用户自己操作。
+
+### Jira / GitHub / 对外操作
+9. 改 Jira 前先给出草稿让用户确认（用户已同意的格式见第 6 节）。Jira 网址：https://anu-medicalaiagent.atlassian.net ，项目 MED，用户的 Epic 是 **MED-8 "S3 Citation & Hallucination"**，当前 Sprint 2（id=2），Sprint 3 从 10/10 开始。
+10. GitHub 私有仓库：https://github.com/fengfangshuoyi-wq/medhallu-hallucination-detection 。Gadi 项目文件夹就是这个 git 仓库（分支 main），已配置 `core.sshCommand` 使用 `~/.ssh/id_github`。提交信息末尾加：
+    `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+11. 用户 Mac 上的 PowerPoint：不要操作用户已打开的文档（用 AppleScript 导出 PDF 时曾报 -9074 错误）；检查 PPT 排版用文字溢出估算即可。
+
+### 汇报风格
+12. 如实汇报，**不要夸大**：例如 Week 9 在 HaluBench 上的提升主要来自非医学子集（DROP、FinanceBench），在医学子集上并未超过 v4。
+13. 区分"同领域（训练过）"和"没见过的数据"上的成绩；AUC 作为主要比较指标，同时报告校准后的准确率。
+
+---
+
+## 1. 项目概述
+
+- **任务**：医学问答的幻觉检测——给定问题、资料（knowledge/evidence）、答案，判断答案是否有幻觉。
+- **团队框架**（组长）：Reasoning f(Q,E)→(R,A)（组长）；**Hallucination (E,R,A)→H（用户）**；Confidence g(Q,E,R,A,S)→C（Chajie，决定交付/转人工）；Retrieval（Mark）。用户的输出 H 是 Confidence 的输入信号，因此应输出**校准后的概率**，并区分 Faithfulness（是否忠于资料）和 Factuality（事实是否正确）。
+- **计算资源**：NCI Gadi，项目 pp62，队列 gpuhopper（每作业 1 张 H100，约 90 SU / GPU 小时）。Qwen3-8B 基座。
+
+## 2. 目录结构（`/scratch/pp62/yf1199/`）
+
+```
+README.md          项目说明、结果表、复现命令
+CLAUDE.md          本文件
+code/              数据处理、训练、评测、三元组流程（paths.py 统一路径，可用 MEDHALLU_ROOT / MEDHALLU_MODEL 覆盖）
+analysis/          分析脚本 + FINDINGS.md / FINDINGS_WEEK9.md / GADI_USAGE.md / 结果 JSON / figs/
+jobs/              所有 PBS 脚本（在项目根目录 qsub jobs/xxx.pbs）
+logs/              PBS 日志（不入 git）
+data/ data_v2/ data_v3/ data_v3b/ data_v3full/ data_v4/ data_v4rt/ data_ragtruth/ data_halubench/ data_claimver/   数据（不入 git）
+output/            LoRA adapter、评测 JSON、output/claims/ 三元组结果、output/claimver/ 5 折核对模型（不入 git）
+tmp/               临时文件和缓存
+```
+
+## 3. 时间线与已完成工作
+
+### Week 7（MED-40）：v1 基线
+- MedHallu（pqa_artificial 训练 / pqa_labeled 测试），Qwen3-8B + LoRA（r=16, α=32, 2 epoch, bf16）→ 测试集 **99.4%**（基座 71.5%）。
+
+### Week 8（MED-41~44）：发现并修复捷径
+- **诊断**：无数据泄漏；但 MedHallu 正确答案是论文作者写的结论、幻觉答案由 Qwen2.5-14B 生成 → 只看答案的朴素贝叶斯探针 91%。v1 不给资料仍 88%；对"别题的真实答案"只识别 63.5%（基座 100%）。
+- **v2**：加入"借来的别题真实答案"作为幻觉负样本。**v3**：用 Qwen3-8B 改写两类答案，作者与标签解耦（3 个种子，clean 切片 97.1%±0.3）。**v3b**（对抗过滤）、**v3-full**（4 倍数据）均放弃。**v4**：v3 数据 + RAGTruth 训练集。
+- 测试切片（test_v3，每题 5 种答案）：clean（para_gt vs para_hall）、hard（gt vs swapped_gt）、original（gt vs hallucinated，50/50）。ALL 是 60% 幻觉，汇报时用切片。
+- 跨数据集：RAGTruth QA（875，18% 幻觉）、HaluBench（2000，四个子集 DROP/FinanceBench/CovidQA/PubMedQA，已剔除 234 条与 MedHallu 重叠的 PubMedQA）。
+- 关键结论：v1 在 RAGTruth 上 AUC 0.730 ≈ 基座 0.719；修复后 v2/v3 约 0.80（bootstrap 显著）；没见过的 HaluBench 上 v2–v4 都约 0.78。
+
+### Week 9（MED-45, MED-64~68）：三元组逐条核对 + 概率输出
+- **流程**（`code/claims_common.py`, `code/claims_run.py`）：
+  1. 拆解：只给问题+答案（不给资料），输出 JSON：claim、triple、qual（population/comparison/value/unit/time）、neg、hedged；容错解析，最多 12 条。
+  2. 回头核对：问题+答案是否陈述该说法，P<0.5 丢弃。
+  3. 核对资料：读取 A/B/C（支持/矛盾/没提到）三个 token 的概率（一次前向，Qwen3 token id 32/33/34）。
+  4. 数字说法：先生成≤6 行计算过程，再读 "Verdict:" 后的 A/B/C 概率；与直接判断取平均。
+  5. 事实性（不给资料，A 真/B 假/C 不确定）单独输出，不参与打分。
+  6. 可选证据聚焦（`--focus`）：最相关 5 句放在前面。
+  7. 汇总 + 校准（`analysis/claims_eval.py`）：11 个特征 → 逻辑回归，5 折分组交叉验证（按问题/资料分组）。
+- **大模型不微调**；只训练 12 参数的校准器（多特征 Platt scaling / stacking）。
+- 5 折交叉验证微调核对模型（MED-64，RAGTruth 23,264 条说法级标签）：同领域说法级 AUC 0.738→0.878，但没见过的数据上变差（HaluBench −0.05），**未采用**。
+- **最终结果（AUC）**：
+
+| | MedHallu | RAGTruth | HaluBench（没见过） |
+|---|---|---|---|
+| 基座（答案级） | 0.925 | 0.719 | 0.715 |
+| v4（Week 8） | 0.997（训练过） | 0.936（训练过） | 0.775 |
+| 三元组零样本 | 0.869 | 0.779（focus） | **0.827**（focus） |
+| 三元组 + 基座融合（无标签） | **0.929** | **0.791** | 0.809 |
+| 融合 + 5 折校准 | 0.941 | 0.786 | 0.863 |
+
+- 准确率（HaluBench）：v4 66.7% → 三元组 77.0%（校准后 70.0% → 80.3%）。DROP 0.50→0.77。校准误差 ECE 0.16–0.29 → ≈0.02。
+- **医学子集不如 v4**：CovidQA 0.931 vs 0.980，PubMedQA 0.893 vs 0.902。CovidQA 原因：数据集捷径（正确答案 100% 是原文摘抄，幻觉 24%，单此规则 AUC 0.882）+ 列表式答案拆解错误（把问题里的"最"套到每一项）。
+- 精确率（判为幻觉时真是幻觉的比例）：RAGTruth 仅 33–36%（幻觉少见），HaluBench 77–79%，MedHallu 校准后 88%。→ 应作为 Confidence 模块的初筛信号。
+- 局限：不检查答案是否回答了问题（MedHallu 76% 幻觉属"误解问题"），所以与答案级判断融合有帮助。
+
+### 11 个校准特征（`claims_eval.FEATURES`）
+`max_lo_unsup, mean_lo_unsup, max_lo_con, max_lo_nm, max_lo_risk, nor_unsup, nor_risk, max_lo_false, n_claims, max_lo_unsup_direct, max_lo_unsup_reasoned`
+（lo = 对数几率；nor = noisy-OR；risk = P(矛盾)+P(没提到)×P(事实错误)；数字说法默认用直接+推理平均。）构造原则：5 种说法级信号 × 汇总方式（max/mean/noisy-OR）+ 说法数量。先例：SummaC、AlignScore、FActScore、RAGTruth 定义、Platt scaling、Wolpert stacking；factuality/两视图/说法数量为自行设计 → 用 SHAP 验证。
+
+## 4. 进行中：SHAP 特征选择（2026-10-13 开始）
+
+- 脚本：`analysis/shap_features.py`（14 个特征 = 11 + base_margin + answer_words + yes_no_start；LR 与梯度提升树；5 折分组交叉验证；SHAP 只在留出折上算；嵌套特征选择：每折只用训练部分排序）。
+- 已在 Gadi 后台运行（nohup），日志 `tmp/shap_run.log`。完成后输出：`analysis/shap_results.json`、`analysis/figs/shap_bar_*.png`、`shap_beeswarm_*.png`、`shap_selection_*.png`。
+- 新会话第一步：检查是否跑完（`pgrep -f analysis/shap_features.py`；看日志末尾），解读结果：重要特征排序、相关特征分组、表面特征占比（捷径检查）、选择曲线、三个数据集排序一致性；然后写入 FINDINGS_WEEK9 或新的 FINDINGS 文件并提交。
+
+## 5. 待办 / 下一步（按优先级）
+
+1. 完成并解读 SHAP 特征选择（上一节）。
+2. 用 LIME / SHAP 解释 v1 vs v4 vs 基座在 100–200 条 MedHallu 样本上"看了哪些词"（直观展示文风捷径），约 2–4 GPU 小时。
+3. 在**没见过的医学数据集**上验证：HealthVer（说法 + PubMed 证据三分类）、FactPICO（LLM 生成的 RCT 摘要，专家标注），SciFact 需先跑捷径探针；最好加用户团队 agent 的 200–300 条人工标注（也用于校准）。
+4. 修复列表式答案的拆解规则（整体保留，不套用问题里的"最"），先在 CovidQA 500 条上验证。
+5. 其他想法：更强的核对模型（Qwen3-14B/32B）+ 只在拿不准时推理；留一个数据集交叉验证；知识图谱用于 Factuality 层；与 Chajie 对齐接口并画风险-覆盖率曲线。
+6. 用户已放弃 LoRA 秩研究课题（ReLoRA/SRLoRA），不要再推进。
+
+## 6. Jira 记录规则（已完成的任务）
+
+- 格式：Objective / Work / Result / Done when + 末尾 Contribution 段，英文。
+- Contribution 公式（仿照 Chajie）：
+  ```
+  Contribution = A×B×C points = A (a) × B (b) × C (c)
+  A - Working time: a/10. Estimated active human effort: h hours (plausible range: x–y hours). ...
+  B - Difficulty: b/10. ...
+  C - Value: c/10. ...
+  Scoring: A = min(10, estimated active hours at 1 point per hour). B and C each range from 0 to 10; maximum contribution is 1,000 points.
+  Basis: Retrospective estimate ... Unattended GPU training/generation time ... excluded. Difficulty and value are subjective assessments.
+  ```
+  用户要求分数"比正常略高一点，但站得住"；记录工时与 A 一致。
+- 已有任务：MED-40（W7, 504）、MED-41（480）、MED-42（576）、MED-43（648）、MED-44（200）、MED-45（W9 设计+试跑, 360）、MED-64（5 折核对模型, 576）、MED-65（最终评测与接口, 441）、MED-66（迭代1, 280）、MED-67（迭代2 数字, 288）、MED-68（迭代3 聚焦, 196）。均为"已完成"，Sprint 2。
+- 已知 Jira 文本问题：MED-43/MED-45 曾写 "FinanceBench near chance"（实际 0.69–0.70），用户尚未决定是否修正。
+
+## 7. 其他产出与位置
+
+- **PPT**：`Week8-YiyanFang.pptx`、`Week9-YiyanFang.pptx`（8 页，含 CovidQA 解释页和精确率页）只保存在本地会话文件夹里，**删除会话会一起删除**，建议用户另存；尚未上传到 Gadi / GitHub。
+- 报告：`analysis/FINDINGS.md`（Week 7–8）、`analysis/FINDINGS_WEEK9.md`（含 2026-10-07 附录：准确率、医学证据、CovidQA）、`analysis/GADI_USAGE.md`（资源预估）。
+- 关键脚本：`analysis/final_report.py`、`claims_final.py`、`accuracy_table.py`、`bootstrap_ci.py`、`style_check.py`、`slice_analysis.py`、`answer_only_probe.py`、`code/nb_probe.py`。
+- SU 用量：项目 pp62 季度额度 106 KSU；用户累计约 3.5 KSU（截至 W9）。
+
+## 8. 常用命令
+
+```bash
+# 激活环境（Gadi）
+module load python3/3.11.7 && source /scratch/pp62/envs/medical-ai-py311/bin/activate
+# 汇总表
+python3 analysis/final_report.py ; python3 analysis/claims_final.py ; python3 analysis/accuracy_table.py
+# 三元组流程（GPU 作业中）
+python3 code/claims_run.py --test data_halubench/test.jsonl --numeric-reasoning --focus --out output/claims/xxx.jsonl
+python3 analysis/claims_eval.py <name> <test.jsonl> <claims.jsonl> [v4_eval.json] [exclude_pilot.jsonl]
+# 提交
+git add -A && git commit -m "...\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git push
+```
