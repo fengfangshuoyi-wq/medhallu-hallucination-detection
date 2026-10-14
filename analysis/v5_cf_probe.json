@@ -1,0 +1,101 @@
+{
+  "generated": 3175,
+  "filter": {
+    "kept": 2313,
+    "paraphrase keeps faithful claim": 4,
+    "edit changed the meaning": 262,
+    "sentence states faithful claim": 260,
+    "sentence does not state false claim": 258,
+    "paraphrase keeps false claim": 78
+  },
+  "kept_by_edit": {
+    "population": 383,
+    "direction": 382,
+    "strength": 460,
+    "negation": 606,
+    "number": 482
+  },
+  "examples": {
+    "train_A": 2085,
+    "train_B": 2085,
+    "train_C": 2085,
+    "val_A": 228,
+    "val_B": 228,
+    "val_C": 228
+  },
+  "probes": {
+    "A_vs_B": {
+      "n": 4170,
+      "claim_only_acc": 0.6047961630695443,
+      "claim_only_auc": 0.6458480984996176,
+      "overlap_auc": 0.5340021507973477,
+      "number_missing_auc": 0.5531313654112681,
+      "length_auc": 0.5018706186130232
+    },
+    "A_vs_C": {
+      "n": 4170,
+      "claim_only_acc": 0.5434052757793765,
+      "claim_only_auc": 0.5633387965886285,
+      "overlap_auc": 0.996920794299812,
+      "number_missing_auc": 0.7600743002720126,
+      "length_auc": 0.4997950416645101
+    },
+    "B_vs_C": {
+      "n": 4170,
+      "claim_only_acc": 0.5455635491606715,
+      "claim_only_auc": 0.5652243672687749,
+      "overlap_auc": 0.9961966541874414,
+      "number_missing_auc": 0.7203754119006953,
+      "length_auc": 0.4979428255956386
+    },
+    "overlap_auc_by_edit": {
+      "direction": {
+        "n": 344,
+        "auc": 0.5264796849648458
+      },
+      "negation": {
+        "n": 543,
+        "auc": 0.4708834013342422
+      },
+      "number": {
+        "n": 432,
+        "auc": 0.575373478223594
+      },
+      "population": {
+        "n": 350,
+        "auc": 0.5609714285714286
+      },
+      "strength": {
+        "n": 416,
+        "auc": 0.5623208672337278
+      }
+    }
+  },
+  "mixes": {
+    "full": {
+      "train": 13845,
+      "val": 1284,
+      "train_labels": {
+        "C": 4566,
+        "A": 6639,
+        "B": 2640
+      },
+      "train_sources": {
+        "medcf": 6255,
+        "ragtruth": 7590
+      }
+    },
+    "cf": {
+      "train": 6255,
+      "val": 684,
+      "train_labels": {
+        "B": 2085,
+        "C": 2085,
+        "A": 2085
+      },
+      "train_sources": {
+        "medcf": 6255
+      }
+    }
+  }
+}

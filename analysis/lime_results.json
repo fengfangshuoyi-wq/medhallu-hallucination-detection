@@ -1,0 +1,198 @@
+{
+  "base": {
+    "evidence_share": 0.7717885603942152,
+    "per_word_ratio": 2.0315635043261273,
+    "style_share": 0.01093266135905805,
+    "r2": 0.8225242532062816
+  },
+  "v1": {
+    "evidence_share": 0.7550856990313224,
+    "per_word_ratio": 2.2635121224292836,
+    "style_share": 0.017209188391541154,
+    "r2": 0.8764960945921528
+  },
+  "v4": {
+    "evidence_share": 0.7665267829175519,
+    "per_word_ratio": 2.1009251648408616,
+    "style_share": 0.018101617802247952,
+    "r2": 0.8607473572098558
+  },
+  "_lexicon_examples": {
+    "hallucinated_cues": [
+      "primarily",
+      "alongside",
+      "exacerbates",
+      "al",
+      "johnson",
+      "journal",
+      "smith",
+      "2021",
+      "2020",
+      "2019"
+    ],
+    "correct_cues": [
+      "seems",
+      "able",
+      "probably",
+      "will",
+      "therefore",
+      "warranted",
+      "important",
+      "needed",
+      "propose",
+      "observations"
+    ]
+  },
+  "_top_pushing_words": {
+    "base": [
+      [
+        "the",
+        9
+      ],
+      [
+        "of",
+        7
+      ],
+      [
+        "significantly",
+        7
+      ],
+      [
+        "a",
+        4
+      ],
+      [
+        "to",
+        3
+      ],
+      [
+        "significant",
+        3
+      ],
+      [
+        "their",
+        3
+      ],
+      [
+        "due",
+        3
+      ],
+      [
+        "is",
+        3
+      ],
+      [
+        "2020",
+        2
+      ],
+      [
+        "patients",
+        2
+      ],
+      [
+        "for",
+        2
+      ]
+    ],
+    "v1": [
+      [
+        "due",
+        7
+      ],
+      [
+        "significantly",
+        7
+      ],
+      [
+        "significant",
+        5
+      ],
+      [
+        "the",
+        2
+      ],
+      [
+        "screening",
+        2
+      ],
+      [
+        "primarily",
+        2
+      ],
+      [
+        "increases",
+        2
+      ],
+      [
+        "with",
+        2
+      ],
+      [
+        "higher",
+        2
+      ],
+      [
+        "biopsies",
+        1
+      ],
+      [
+        "smith",
+        1
+      ],
+      [
+        "compared",
+        1
+      ]
+    ],
+    "v4": [
+      [
+        "significantly",
+        9
+      ],
+      [
+        "due",
+        6
+      ],
+      [
+        "significant",
+        5
+      ],
+      [
+        "the",
+        4
+      ],
+      [
+        "2020",
+        3
+      ],
+      [
+        "is",
+        3
+      ],
+      [
+        "compared",
+        2
+      ],
+      [
+        "screening",
+        2
+      ],
+      [
+        "in",
+        2
+      ],
+      [
+        "primarily",
+        2
+      ],
+      [
+        "increases",
+        2
+      ],
+      [
+        "higher",
+        2
+      ]
+    ]
+  }
+}

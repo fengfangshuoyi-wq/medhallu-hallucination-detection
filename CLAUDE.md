@@ -21,7 +21,7 @@
 
 ### SSH / Gadi
 5. 登录：`ssh -i ~/.ssh/id_ed25519 yf1199@gadi.nci.org.au`（密钥已配置，无需密码）。
-6. **只用一个持久连接（ControlMaster），不要频繁新建 SSH 连接轮询**——曾因每 30–45 秒连一次被登录节点限流约 20 分钟。
+6. **只用一个持久连接（ControlMaster），不要频繁新建 SSH 连接轮询**。**这个连接会断**（10/14 断过两次，导致作业 19:45 完成却到次日 01:00 才发现）：后台轮询脚本必须检测 ssh 失败并自动重连（失败时用下面的命令重建 socket），不能只是静默重试——曾因每 30–45 秒连一次被登录节点限流约 20 分钟。
    ```bash
    ssh -f -N -M -S /tmp/gm.sock -o BatchMode=yes -o ServerAliveInterval=30 -i ~/.ssh/id_ed25519 yf1199@gadi.nci.org.au
    ssh -S /tmp/gm.sock x '<命令>'      # 之后都复用这个连接
@@ -112,7 +112,10 @@ tmp/               临时文件和缓存
 - 推荐部署 core-3 校准器（AUC：MedHallu 0.940、RAGTruth 0.783、HaluBench 0.854，与 12 特征相差 ≤0.009）。
 - 注意：用 `pgrep -f <脚本名>` 检查进程时会匹配到 ssh 命令本身，曾因此误报"仍在运行"；改用 `ps -u yf1199 -o pid,etime,cmd | grep <脚本> | grep -v grep` 并检查输出文件时间。
 
-## 5. 进行中：LIME 分析（2026-10-13 提交）
+## 5. 已完成：LIME 分析（2026-10-14 跑完）
+
+- **结论（`analysis/FINDINGS_LIME.md`）：预期没有出现，如实报告为阴性结果。** 资料归因占比 base 77.2% / v1 75.5% / v4 76.7%；每词答案/资料权重比 2.03 / 2.26 / 2.10；文风词占答案归因 1–2%；R² 0.82–0.88（拟合可靠）。占比被资料词数（约为答案的 6–7 倍）主导；逐词删除测不出整体文风捷径。Week 8 的行为测试仍是文风捷径的证据。三个模型都把引用样式词（Smith、2020）推向幻觉——按现定义，资料里没有的引用本来就算不支持。
+- 以下为原计划（保留备查）：
 
 - **为什么做**：导师建议用 LIME / SHAP；用来直观展示"模型看的是答案文风还是资料"。
 - 脚本：`code/lime_explain.py`（主程序）、`analysis/lime_report.py`（汇总 + 出图）、作业 `jobs/lime_answerlevel.pbs`。
@@ -139,7 +142,13 @@ tmp/               临时文件和缓存
 - 算力估计：反事实生成约 1 GPU 小时；留一数据集训练约 4–6 GPU 小时；重新核对测试集约 2 GPU 小时；LIME 约 1 GPU 小时。
 - **注意**：GPU 队列很忙时作业可能排队数小时，提前提交；所有缓存指定到 `tmp/`。
 
-### v5 进度（2026-10-13 20:40）
+### v5 进度（2026-10-15 01:20 更新）
+- **第 1 步已完成**（10/14 19:42，23 分钟，35 SU）：3300 篇 → 3175 条可解析 → `data_v5/cf_gen.jsonl`。
+- **第 2 步已跑**（`code/v5_prepare.py`）：过滤后保留 2313（73%）；样本 `analysis/v5_cf_sample.md`，探针 `analysis/v5_cf_probe.json`，训练混合已生成（full 13,845 = RAGTruth 7,590 + 反事实 6,255；cf 6,255）。
+- **探针发现两个问题，训练前要修**：①“没提到”样本太容易：说法与资料的词重叠单特征 AUC 0.997（A vs C、B vs C）——配另一篇摘要几乎没有共同词；拟改为“同一摘要删掉来源句”作为困难负例（同主题、高重叠）。②只看说法 A vs B AUC 0.646（准确率 60.5%）：改动本身留下词汇痕迹（not、causally、completely 等，类似 NLI 的 annotation artifacts）。词重叠 A vs B 0.53、缺失数字 0.55、长度 0.50 正常。
+- **训练作业尚未提交**：等用户看抽查样本并确认修复方案。
+
+#### 原计划（2026-10-13 20:40）
 - **第 1 步 生成反事实数据**：`code/v5_counterfactual.py`，作业 `jobs/v5_counterfactual.pbs`，**作业号 181143360**（gpuhopper，排队中；dgxa100 副本 181156450，见第 5 节“双队列排队”；先跑 20 条冒烟测试再跑全量）。3000 篇训练摘要 + 300 篇验证摘要（data/train、data/val = pqa_artificial；已核对与所有测试集无重叠）。每篇挑一句结果句 → 说法 + 只改一处事实的假说法（改动类型 number/direction/population/negation/strength，number/direction 权重 ×2）→ 两者用 v3 同一改写 prompt 改写 → 存与标签无关的蕴含检查分数。输出 `data_v5/cf_gen.jsonl`。
 - **第 2 步（CPU，登录节点）**：`python3 code/v5_prepare.py` → 过滤、配“没提到”（一半相关摘要 rank 3–20、一半随机）、每篇 A/B/C 各 1 条；捷径探针（只看说法 TF-IDF、词重叠、缺失数字、长度）写入 `analysis/v5_cf_probe.json`；人工抽查样本 `analysis/v5_cf_sample.md`（给用户看）；训练混合 `data_v5/full`（RAGTruth 全部 + 反事实）和 `data_v5/cf`（只反事实 = 留出 RAGTruth）。“留出 MedHallu”= 已有的 MED-64 RAGTruth-only 5 折集成，不再重训。
 - **第 3 步**：探针和抽查通过后再提交 `jobs/v5_train_full.pbs`、`jobs/v5_train_cf.pbs`（训练 + 对三个测试集重新核对，输出 `output/v5/`）。超参与 MED-64 相同（1 epoch，4×4，lr 1e-4，r16）。
