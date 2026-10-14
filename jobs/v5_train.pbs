@@ -1,0 +1,28 @@
+#!/bin/bash
+# v5 claim verifier: filter doubtful "not mentioned" examples (code/v5_filter_c.py),
+# train on RAGTruth + medical counterfactuals ("full") and on counterfactuals only
+# ("cf", RAGTruth held out), then re-verify the claims of the three test sets.
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=03:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N v5_train
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/v5_filter_c.py
+for M in full cf; do
+  python3 code/train_lora.py --precision bf16 --data-dir data_v5/$M --output output/v5/lora_$M \
+      --epochs 1 --batch-size 4 --grad-accum 4 --max-length 2048 --seed 42
+  for T in halubench:data_halubench/test.jsonl ragtruth:data_ragtruth/test_qa.jsonl test_v3:data_v3/test_v3.jsonl; do
+    python3 code/claims_reverify.py --adapters output/v5/lora_$M/final --test ${T#*:} \
+        --claims output/claims/full_${T%%:*}.jsonl --out output/v5/${M}_${T%%:*}.jsonl
+  done
+done
+echo DONE

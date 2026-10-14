@@ -9,10 +9,16 @@ Input: data_v5/cf_gen.jsonl (code/v5_counterfactual.py).
 2. Three examples per abstract, in the exact verification prompt:
      (own abstract,   paraphrased faithful claim) -> A
      (own abstract,   paraphrased false claim)    -> B
-     (other abstract, one of the two, alternating)-> C
-   The other abstract is topically related half of the time (rank 3-20 by
-   content-word overlap with the claim; ranks 1-2 skipped as they may state
-   the same finding) and random otherwise.
+     (C evidence,     one of the two, alternating)-> C
+   C evidence: the SAME abstract with the source sentence removed (hard
+   negative: same topic and wording, finding gone) whenever no remaining
+   sentence may restate it; otherwise a topically related other abstract
+   (rank 3-20 by content-word overlap). The first version used other
+   abstracts only and was solvable by word overlap alone (AUC 0.997; real
+   RAGTruth "not mentioned" labels: 0.81).
+   Cue balancing (balance_cues) first drops abstracts whose false claim adds
+   a negation or strength word, until those words are equally frequent in
+   A and B claims (claim-only A vs B AUC 0.646 -> 0.58).
 3. Shortcut probes, written to analysis/v5_cf_probe.json:
    - claim-only: TF-IDF logistic regression on the claim text alone,
      5-fold grouped by abstract. A vs B near 50% means the edit left no
@@ -71,23 +77,51 @@ def gid(i):
     return hashlib.md5((i["q"] + i["k"][:200]).encode()).hexdigest()
 
 
+def sentences(text):
+    # same splitter as code/v5_counterfactual.py, so the source sentence is found exactly
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[A-Z(])", text) if s.strip()]
+
+
+def nums(t):
+    return set(re.findall(r"\d+(?:\.\d+)?", t))
+
+
+def without_source(i, max_overlap=0.6):
+    """The abstract minus the source sentence: same topic and wording, but the
+    claim's finding is gone. None when another sentence may still state it
+    (high word overlap with the claim or the source sentence, or the claim's
+    numbers still appear) or too little text is left."""
+    sents = sentences(i["k"])
+    rest = [s for s in sents if s != i["sentence"].strip()]
+    if len(rest) == len(sents) or len(rest) < 3:
+        return None
+    cw, sw = words(i["claim"]), words(i["sentence"])
+    for s in rest:
+        w = words(s)
+        if len(cw & w) >= max_overlap * len(cw) or len(sw & w) >= max_overlap * len(sw):
+            return None
+    if nums(i["claim"]) & nums(" ".join(rest)) - {"1", "2", "3"}:
+        return None
+    return " ".join(rest)
+
+
 def build(items, rng, tok):
     kw = [words(i["k"]) for i in items]
     ex = []
     for n, i in enumerate(items):
         claim_c = i["para_claim"] if n % 2 == 0 else i["para_false"]
-        if rng.random() < 0.5:
+        hard = without_source(i)
+        if hard is not None:
+            ev_c, how = hard, "same_abstract_minus_source"
+        else:
             cw = words(claim_c)
             ranked = sorted((m for m in range(len(items)) if m != n), key=lambda m: -len(cw & kw[m]))
-            other = rng.choice(ranked[2:20])
-            how = "related"
-        else:
-            other = rng.choice([m for m in range(len(items)) if m != n])
-            how = "random"
+            ev_c, how = items[rng.choice(ranked[2:20])]["k"], "related"
+        i["c_kind"], i["c_claim"] = how, "A" if n % 2 == 0 else "B"
         g = gid(i)
         for ev, claim, lab, kind in ((i["k"], i["para_claim"], "A", "faithful"),
                                      (i["k"], i["para_false"], "B", i["edit"]),
-                                     (items[other]["k"], claim_c, "C", how)):
+                                     (ev_c, claim_c, "C", how)):
             ex.append({"prompt": chat(tok, VERIFY_SYSTEM, VERIFY_USER.format(evidence=ev, claim=claim)),
                        "completion": lab, "group": g, "claim": claim, "evidence": ev,
                        "kind": kind, "source": "medcf", "split": i["split"]})
@@ -122,6 +156,15 @@ def probes(ex):
                      "overlap_auc": float(roc_auc_score(y, -ov)),
                      "number_missing_auc": float(roc_auc_score(y, num)),
                      "length_auc": float(roc_auc_score(y, lens))}
+        if name == "A_vs_B":       # which edit types leave a wording trace
+            kind_of = {e["group"]: e["kind"] for e in sub if e["completion"] == "B"}
+            for k in sorted(set(kind_of.values())):
+                idx = [j for j, e in enumerate(sub) if kind_of.get(e["group"]) == k]
+                out[name].setdefault("claim_only_auc_by_edit", {})[k] = float(roc_auc_score(y[idx], pred[idx]))
+        if name in ("A_vs_C", "B_vs_C"):   # overlap AUC per kind of C evidence
+            for k in sorted({e["kind"] for e in sub if e["completion"] == "C"}):
+                idx = [j for j, e in enumerate(sub) if e["completion"] != "C" or e["kind"] == k]
+                out[name].setdefault("overlap_auc_by_c_kind", {})[k] = float(roc_auc_score(y[idx], -ov[idx]))
     # per edit type: how well does lexical overlap separate faithful from false?
     byedit = {}
     for e in tr:
@@ -135,6 +178,28 @@ def probes(ex):
               for e in [p[0] for p in pairs] + [p[1] for p in pairs]]
         out.setdefault("overlap_auc_by_edit", {})[kind] = {"n": len(pairs), "auc": float(roc_auc_score(y, -np.array(ov)))}
     return out
+
+
+CUES = {  # words an edit tends to add; first version: claim-only AUC 0.69 (negation), 0.82 (strength)
+    "negation": re.compile(r"\b(not|no|never|without|neither|nor|fail(?:s|ed)?\s+to)\b|n't\b", re.I),
+    "strength": re.compile(r"\b(all|always|completely|entirely|consistently|every|causes?|caused|causally|"
+                           r"definitively|proves?|demonstrated|solely)\b", re.I),
+}
+
+
+def balance_cues(items, rng):
+    """Drop abstracts whose false claim carries a cue word that the faithful
+    claim lacks, until each cue is equally frequent in A and B claims."""
+    dropped = set()
+    for name, rx in CUES.items():
+        live = [i for n, i in enumerate(items) if n not in dropped]
+        in_a = sum(bool(rx.search(i["para_claim"])) for i in live)
+        in_b = sum(bool(rx.search(i["para_false"])) for i in live)
+        cand = [n for n, i in enumerate(items) if n not in dropped
+                and rx.search(i["para_false"]) and not rx.search(i["para_claim"])]
+        rng.shuffle(cand)
+        dropped |= set(cand[:max(0, in_b - in_a)])
+    return [i for n, i in enumerate(items) if n not in dropped], len(dropped)
 
 
 def _num_missing(e):
@@ -155,6 +220,8 @@ def sample_md(items, rng, path, n=30):
                   f"- **False claim:** {i['false_claim']}  (`{i['changed']}`)",
                   f"- **Paraphrased claim (A):** {i['para_claim']}",
                   f"- **Paraphrased false claim (B):** {i['para_false']}",
+                  f"- **C (not mentioned):** {'paraphrased claim' if i.get('c_claim') == 'A' else 'paraphrased false claim'} "
+                  f"with {i.get('c_kind')}" + (f"; removed sentence = the source sentence above" if i.get('c_kind') == 'same_abstract_minus_source' else ""),
                   f"- checks: {json.dumps(i['checks'])}", ""]
     with open(path, "w") as f:
         f.write("\n".join(lines))
@@ -206,15 +273,23 @@ def main():
     why = Counter(failed(i) or "kept" for i in gen)
     items = [i for i in gen if failed(i) is None]
     print(f"{len(gen)} generated -> {len(items)} kept; {dict(why)}")
-    print("kept by edit:", dict(Counter(i["edit"] for i in items)))
+    balanced, n_cue = [], {}
+    for split in ("train", "val"):
+        b, n_cue[split] = balance_cues([i for i in items if i["split"] == split], rng)
+        balanced += b
+    items = balanced
+    print(f"cue balancing dropped {n_cue}; kept by edit:", dict(Counter(i["edit"] for i in items)))
 
     ex = []
     for split in ("train", "val"):
         ex += build([i for i in items if i["split"] == split], rng, tok)
+    print("C evidence kinds:", dict(Counter(e["kind"] for e in ex if e["completion"] == "C")))
     dump_jsonl([e for e in ex if e["split"] == "train"], f"{ROOT}/data_v5/cf_train.jsonl")
     dump_jsonl([e for e in ex if e["split"] == "val"], f"{ROOT}/data_v5/cf_val.jsonl")
 
-    report = {"generated": len(gen), "filter": dict(why), "kept_by_edit": dict(Counter(i["edit"] for i in items)),
+    report = {"generated": len(gen), "filter": dict(why), "cue_balancing_dropped": n_cue,
+              "kept_by_edit": dict(Counter(i["edit"] for i in items)),
+              "c_evidence_kinds": dict(Counter(e["kind"] for e in ex if e["completion"] == "C")),
               "examples": {f"{s}_{l}": c for (s, l), c in Counter((e["split"], e["completion"]) for e in ex).items()},
               "probes": probes(ex)}
     sample_md(items, rng, f"{ROOT}/analysis/v5_cf_sample.md")

@@ -146,7 +146,11 @@ tmp/               临时文件和缓存
 - **第 1 步已完成**（10/14 19:42，23 分钟，35 SU）：3300 篇 → 3175 条可解析 → `data_v5/cf_gen.jsonl`。
 - **第 2 步已跑**（`code/v5_prepare.py`）：过滤后保留 2313（73%）；样本 `analysis/v5_cf_sample.md`，探针 `analysis/v5_cf_probe.json`，训练混合已生成（full 13,845 = RAGTruth 7,590 + 反事实 6,255；cf 6,255）。
 - **探针发现两个问题，训练前要修**：①“没提到”样本太容易：说法与资料的词重叠单特征 AUC 0.997（A vs C、B vs C）——配另一篇摘要几乎没有共同词；拟改为“同一摘要删掉来源句”作为困难负例（同主题、高重叠）。②只看说法 A vs B AUC 0.646（准确率 60.5%）：改动本身留下词汇痕迹（not、causally、completely 等，类似 NLI 的 annotation artifacts）。词重叠 A vs B 0.53、缺失数字 0.55、长度 0.50 正常。
-- **训练作业尚未提交**：等用户看抽查样本并确认修复方案。
+- **10/15 修复（用户同意先修再训练）**：
+  - 词汇平衡 `balance_cues`：删掉“只有假说法带否定词/夸大词”的摘要直到两类频率相等（删 465 篇）→ 只看说法 A vs B AUC 0.646→0.581（夸大 0.82→0.61，否定 0.69→0.63）。
+  - “没提到”改用**同一摘要删掉来源句**（剩余句与说法/来源句词重叠 ≥0.6 或数字仍出现则改用相关摘要）：难样本 1148 / 相关 700；词重叠 AUC 0.997→0.953（难样本 0.927）。参照：RAGTruth 真实标注 A vs C 词重叠 AUC 0.81、A vs B 0.61。
+  - **人工抽查 3 条难样本有 2 条标签可疑**（剩余句换说法复述了结论，如 PBL 例）→ 新增 `code/v5_filter_c.py`：训练作业开头用原版核对模型给每条 C 打分，P(支持) 或 P(矛盾) ≥0.5 就删掉整篇摘要，再重建混合数据并重跑探针（`analysis/v5_cf_filter.json`）。代价：偏向原版已能判对的样本。
+- **训练作业已提交（10/15 02:00）**：`jobs/v5_train.pbs` = 过滤 + 训练 full + 训练 cf + 两个模型各重新核对三个测试集（输出 `output/v5/{full,cf}_{halubench,ragtruth,test_v3}.jsonl`），**作业号 181269903**（gpuhopper，3h）；dgxa100 副本 **181269904**（`jobs/v5_train_dgx.pbs`，带保护）。预计运行约 1h40m（MED-64 7,590 条训练 28 分钟）。
 
 #### 原计划（2026-10-13 20:40）
 - **第 1 步 生成反事实数据**：`code/v5_counterfactual.py`，作业 `jobs/v5_counterfactual.pbs`，**作业号 181143360**（gpuhopper，排队中；dgxa100 副本 181156450，见第 5 节“双队列排队”；先跑 20 条冒烟测试再跑全量）。3000 篇训练摘要 + 300 篇验证摘要（data/train、data/val = pqa_artificial；已核对与所有测试集无重叠）。每篇挑一句结果句 → 说法 + 只改一处事实的假说法（改动类型 number/direction/population/negation/strength，number/direction 权重 ×2）→ 两者用 v3 同一改写 prompt 改写 → 存与标签无关的蕴含检查分数。输出 `data_v5/cf_gen.jsonl`。
