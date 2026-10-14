@@ -1,0 +1,19 @@
+#!/bin/bash
+# Triple extraction comparison, LLM side: Qwen3-8B with polarity rules on
+# 200 MedHallu answers + their evidence sentences (code/triples_compare.py).
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=64GB
+#PBS -l walltime=00:40:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N triples_qwen
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/triples_compare.py qwen
+echo DONE

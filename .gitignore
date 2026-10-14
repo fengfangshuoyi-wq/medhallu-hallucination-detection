@@ -10,3 +10,4 @@ logs/
 STDIN.*
 __pycache__/
 *.pyc
+tools/

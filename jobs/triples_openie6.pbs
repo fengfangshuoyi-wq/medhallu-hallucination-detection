@@ -1,0 +1,30 @@
+#!/bin/bash
+# Triple extraction comparison, BERT side: OpenIE6 (BERT-base) on CPU over the
+# same sentences as the Qwen side (tmp/triples/sentences.txt), then parse.
+#PBS -P pp62
+#PBS -q normal
+#PBS -l ncpus=8
+#PBS -l mem=32GB
+#PBS -l walltime=01:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N triples_oie6
+set -e
+ROOT=$PWD
+export NLTK_DATA=$ROOT/tools/nltk_data XDG_CACHE_HOME=$ROOT/tmp/xdg_cache MPLCONFIGDIR=$ROOT/tmp/mplconfig
+cd tools/openie6
+module load python3/3.7.4
+source venv/bin/activate
+T0=$(date +%s)
+python run.py --mode splitpredict --inp $ROOT/tmp/triples/sentences.txt --out $ROOT/tmp/triples/openie6_predictions.txt \
+    --task oie --gpus 0 --oie_model models/oie_model/epoch=14_eval_acc=0.551_v0.ckpt \
+    --conj_model models/conj_model/epoch=28_eval_acc=0.854.ckpt --num_extractions 5
+SECS=$(( $(date +%s) - T0 ))
+ls -la $ROOT/tmp/triples/
+deactivate
+cd $ROOT
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+P=$(ls tmp/triples/openie6_predictions.txt* | head -1)
+python3 code/triples_compare.py openie6 --pred $P --seconds $SECS --hardware "8 CPU cores (normal queue)"
+echo DONE

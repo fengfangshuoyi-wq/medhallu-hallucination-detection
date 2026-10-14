@@ -1,0 +1,19 @@
+#!/bin/bash
+# Download the OpenIE6 pretrained models (Zenodo 4055395, ~6.6 GB) for the
+# triple-extraction comparison (code/triples_compare.py). Data transfer queue.
+#PBS -P pp62
+#PBS -q copyq
+#PBS -l ncpus=1
+#PBS -l mem=4GB
+#PBS -l walltime=02:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N openie6_dl
+set -e
+cd tools/openie6
+wget -q -O openie6_models.tar.gz "https://zenodo.org/records/4055395/files/openie6_models.tar.gz?download=1"
+ls -la openie6_models.tar.gz
+tar -xf openie6_models.tar.gz
+rm openie6_models.tar.gz
+find models -maxdepth 2 | head -20
+echo DONE

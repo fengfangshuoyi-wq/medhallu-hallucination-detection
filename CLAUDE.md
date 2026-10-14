@@ -158,6 +158,16 @@ tmp/               临时文件和缓存
 - **第 3 步**：探针和抽查通过后再提交 `jobs/v5_train_full.pbs`、`jobs/v5_train_cf.pbs`（训练 + 对三个测试集重新核对，输出 `output/v5/`）。超参与 MED-64 相同（1 epoch，4×4，lr 1e-4，r16）。
 - **第 4 步**：校准器同时输入原版核对和 v5 核对特征（core-3 思路），比较留一数据集结果；用 LIME 检查 v5。
 
+## 6b. 进行中：三元组抽取对比（BERT vs LLM，2026-10-15 用户提出）
+
+- **背景**：用户设想“证据拆三元组建知识图谱 → 答案三元组与图谱比对做快速结构检查 → 第二步再用完整证据让模型核对”。用户要求：**三元组可以丢细节，但绝不能与原句矛盾**（如丢掉 don't / not / may）。
+- **已发现**：现有抽取（Week 9）三元组文字丢否定 63–77%、丢保留语气 56–62%（否定放在单独的 neg 标记里，且该标记漏标 24–75%，关键词粗估）。三元组字段从未被下游使用，核对用的是“原子说法句 + 限定条件”（`render_claim`）。不要再把 Week 9 流程说成“基于三元组核对”。
+- **对比实验** `code/triples_compare.py`：100 道 MedHallu 题（正确/幻觉答案各 1 = 200 答案 + 903 句证据）。
+  - Qwen3-8B 新规则（否定/保留语气必须写进关系）：作业 `jobs/triples_qwen.pbs`，**181270069**。
+  - OpenIE6（BERT-base，CPU）：环境在 `tools/openie6/venv`（Python 3.7.4，torch 1.4 CPU，transformers 2.6.0；**约 2.1 万个文件，实验后删除**以还 inode），nltk 数据 `tools/nltk_data`，`run.py` 已改为懒加载 rescoring。模型下载 copyq 作业 **181270117**，预测作业 **181270163**（依赖下载）。
+  - 评分（CPU）：`python3 code/triples_compare.py score` → `analysis/triples_compare.json`：否定/保留语气保留率、独立 NLI 裁判（DeBERTa-v3-base-mnli-fever-anli，已下载到 hf_cache）判 原句→三元组 蕴含/中立/矛盾、覆盖率、速度。
+- v5 评估脚本 `analysis/v5_eval.py`（已用 MED-64 验证：core-3 复现 0.941/0.783/0.855；MED-64 在没见过的数据上单独很差，加入 core-3 仅 +0.001/+0.005，RAGTruth（见过）+0.106）。v5 结果出来后直接运行。
+
 ## 7. 其他待办
 
 1. 把 SHAP 结论（core-3 校准器、长度捷径）和 LIME 结论写进汇报 / PPT。
