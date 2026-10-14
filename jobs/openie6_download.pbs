@@ -5,15 +5,17 @@
 #PBS -q copyq
 #PBS -l ncpus=1
 #PBS -l mem=4GB
-#PBS -l walltime=02:00:00
+#PBS -l walltime=09:00:00
 #PBS -l storage=scratch/pp62
 #PBS -l wd
 #PBS -N openie6_dl
 set -e
 cd tools/openie6
-wget -q -O openie6_models.tar.gz "https://zenodo.org/records/4055395/files/openie6_models.tar.gz?download=1"
+# Zenodo is slow (~270 KB/s on 2026-10-15): -c resumes a partial download.
+wget -q -c -O openie6_models.tar.gz "https://zenodo.org/records/4055395/files/openie6_models.tar.gz?download=1"
 ls -la openie6_models.tar.gz
-tar -xf openie6_models.tar.gz
+# the archive is an uncompressed tar; keep only the two models prediction needs
+tar -xf openie6_models.tar.gz --wildcards "models/oie_model/*" "models/conj_model/*"
 rm openie6_models.tar.gz
 find models -maxdepth 2 | head -20
 echo DONE

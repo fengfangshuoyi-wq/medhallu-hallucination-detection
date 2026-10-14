@@ -164,7 +164,7 @@ tmp/               临时文件和缓存
 - **已发现**：现有抽取（Week 9）三元组文字丢否定 63–77%、丢保留语气 56–62%（否定放在单独的 neg 标记里，且该标记漏标 24–75%，关键词粗估）。三元组字段从未被下游使用，核对用的是“原子说法句 + 限定条件”（`render_claim`）。不要再把 Week 9 流程说成“基于三元组核对”。
 - **对比实验** `code/triples_compare.py`：100 道 MedHallu 题（正确/幻觉答案各 1 = 200 答案 + 903 句证据）。
   - Qwen3-8B 新规则（否定/保留语气必须写进关系）：作业 `jobs/triples_qwen.pbs`，**181270069**。
-  - OpenIE6（BERT-base，CPU）：环境在 `tools/openie6/venv`（Python 3.7.4，torch 1.4 CPU，transformers 2.6.0；**约 2.1 万个文件，实验后删除**以还 inode），nltk 数据 `tools/nltk_data`，`run.py` 已改为懒加载 rescoring。模型下载 copyq 作业 **181270117**，预测作业 **181270163**（依赖下载）。
+  - OpenIE6（BERT-base，CPU）：环境在 `tools/openie6/venv`（Python 3.7.4，torch 1.4 CPU，transformers 2.6.0；**约 2.1 万个文件，实验后删除**以还 inode），nltk 数据 `tools/nltk_data`，`run.py` 已改为懒加载 rescoring。模型下载：第一次 copyq 作业 181270117 因 Zenodo 很慢（约 270 KB/s，2 小时只下 1.96/6.6 GB）超时；已改为 `wget -c` 断点续传、时限 9 小时、只解压 oie_model 和 conj_model，**作业 181273414**；预测作业 **181273415**（依赖下载）。tar 包是未压缩 tar，顺序：warmup_oie_model → rescore_model → oie_model → conj_model …
   - 评分（CPU）：`python3 code/triples_compare.py score` → `analysis/triples_compare.json`：否定/保留语气保留率、独立 NLI 裁判（DeBERTa-v3-base-mnli-fever-anli，已下载到 hf_cache）判 原句→三元组 蕴含/中立/矛盾、覆盖率、速度。
 - v5 评估脚本 `analysis/v5_eval.py`（已用 MED-64 验证：core-3 复现 0.941/0.783/0.855；MED-64 在没见过的数据上单独很差，加入 core-3 仅 +0.001/+0.005，RAGTruth（见过）+0.106）。v5 结果出来后直接运行。
 
