@@ -78,4 +78,27 @@ HaluBench medical subsets: no gain (CovidQA core3 0.953 vs 0.946 / 0.933; PubMed
   so the raw-verifier table above compares like with like, the calibrated table does not.
 - The C-label filter keeps examples the untuned model already reads as not mentioned.
 - MedHallu "source seen": v5 saw pqa_artificial abstracts, the test is pqa_labeled.
-- Not yet done: LIME check of what v5 looks at (planned).
+
+## Does v5 read the evidence? (2026-10-15, `code/v5_lime.py`, `analysis/v5_lime.json`)
+| | zero-shot | v5full | v5cf |
+|---|---|---|---|
+| held-out counterfactual val (399; abstracts never trained on): 3-class accuracy | 87.5% | 95.2% | **97.7%** |
+| ... contradicted (one-fact edits) | 63.9% | 91.0% | 94.7% |
+| A/B claims with another abstract as evidence -> predicted "not mentioned" | 100% | 100% | 100% |
+| 600 real MedHallu test claims: predicted supported with their own evidence | 49% | 35% | 18% |
+| ... still supported after swapping in another question's abstract | 0.3% | 0% | 0% |
+| LIME (60 real claims, 300 perturbations): share of weight on evidence words | 0.875 | 0.866 | 0.869 |
+| ... share of evidence weight on the best-matching sentence (chance 0.155) | 0.158 | 0.161 | 0.163 |
+| ... LIME R2 | 0.91 | 0.92 | 0.91 |
+
+- **All verifiers depend on the evidence**: swapping it turns every supported or contradicted
+  claim into "not mentioned". v5 did not learn a claim-wording shortcut.
+- **Fine-tuning taught one-fact edits**: contradicted accuracy 64% -> 91-95% on held-out
+  counterfactuals (same generation process as training, so an in-distribution test).
+- **v5 is much stricter on real MedHallu claims** (supported 49% -> 35% / 18%). MedHallu
+  correct answers are author conclusions that often go beyond the abstract body; under the
+  strict definition such claims are "not mentioned". Without claim-level labels this cannot be
+  split into correct vs over-strict; it explains the lower raw AUC of v5cf on MedHallu (0.870).
+- **Word-level LIME is again uninformative**: the weight on the best-matching evidence sentence
+  equals chance for every model, although the fits are good (R2 0.91). The swap test, not LIME,
+  is the evidence that the verifiers read the evidence.

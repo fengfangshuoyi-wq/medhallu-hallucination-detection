@@ -1,0 +1,94 @@
+{
+  "cf_val": {
+    "zero-shot": {
+      "n": 399,
+      "acc_3class": 0.87468671679198,
+      "acc_by_label": {
+        "A": 0.9924812030075187,
+        "B": 0.6390977443609023,
+        "C": 0.9924812030075187
+      },
+      "swap_n": 266,
+      "swap_pred_C_rate": 1.0,
+      "swap_A_still_supported_rate": 0.0,
+      "swap_B_still_contradicted_rate": 0.0
+    },
+    "v5full": {
+      "n": 399,
+      "acc_3class": 0.9523809523809523,
+      "acc_by_label": {
+        "A": 0.9924812030075187,
+        "B": 0.9097744360902256,
+        "C": 0.9548872180451128
+      },
+      "swap_n": 266,
+      "swap_pred_C_rate": 1.0,
+      "swap_A_still_supported_rate": 0.0,
+      "swap_B_still_contradicted_rate": 0.0
+    },
+    "v5cf": {
+      "n": 399,
+      "acc_3class": 0.9774436090225563,
+      "acc_by_label": {
+        "A": 0.9849624060150376,
+        "B": 0.9473684210526315,
+        "C": 1.0
+      },
+      "swap_n": 266,
+      "swap_pred_C_rate": 1.0,
+      "swap_A_still_supported_rate": 0.0,
+      "swap_B_still_contradicted_rate": 0.0
+    }
+  },
+  "real_swap": {
+    "zero-shot": {
+      "n": 600,
+      "supported_with_own_evidence": 0.5,
+      "mean_p_sup_own": 0.4939352647898676,
+      "mean_p_sup_swapped": 0.003756192185175505,
+      "of_supported_still_supported_after_swap": 0.0033333333333333335,
+      "swapped_pred_C_rate": 0.9966666666666667
+    },
+    "v5full": {
+      "n": 600,
+      "supported_with_own_evidence": 0.3516666666666667,
+      "mean_p_sup_own": 0.33612650872499217,
+      "mean_p_sup_swapped": 0.0063264100045974676,
+      "of_supported_still_supported_after_swap": 0.0,
+      "swapped_pred_C_rate": 1.0
+    },
+    "v5cf": {
+      "n": 600,
+      "supported_with_own_evidence": 0.185,
+      "mean_p_sup_own": 0.17938084655407388,
+      "mean_p_sup_swapped": 0.00014780851977775456,
+      "of_supported_still_supported_after_swap": 0.0,
+      "swapped_pred_C_rate": 1.0
+    }
+  },
+  "lime": {
+    "zero-shot": {
+      "evidence_share": 0.8753033564305915,
+      "per_word_ratio": 1.5036917117743986,
+      "best_sentence_share": 0.15825171796176435,
+      "r2": 0.912235214260273
+    },
+    "v5full": {
+      "evidence_share": 0.8656501151668222,
+      "per_word_ratio": 1.6475567855412832,
+      "best_sentence_share": 0.1605878838641476,
+      "r2": 0.9233028300469265
+    },
+    "v5cf": {
+      "evidence_share": 0.8687383740989087,
+      "per_word_ratio": 1.5935769465856837,
+      "best_sentence_share": 0.16329930136444748,
+      "r2": 0.9149889625650794
+    }
+  },
+  "lime_setup": {
+    "claims": 60,
+    "samples": 300,
+    "best_sentence_chance_share": 0.1548993659042179
+  }
+}
