@@ -175,6 +175,12 @@ tmp/               临时文件和缓存
 - Qwen 第一版 prompt 因“Return [] if no fact”过严，58% 证据句为空，已改（结果存 `tmp/triples/qwen_prompt1.jsonl`）；第二版 1,543 条三元组（证据句空 21%），用时 605 s（1 GPU）。OpenIE6 4,100 条（几乎全覆盖），约 1,200 s（8 CPU 核，含加载）。OpenIE6 需要离线缓存 bert-base-cased / bert-large-cased（已下载到 `tools/openie6/data/pretrained_cache` 和 `tmp/xdg_cache`）。评分作业 **181294422**。
 - v5 评估脚本 `analysis/v5_eval.py`（已用 MED-64 验证：core-3 复现 0.941/0.783/0.855；MED-64 在没见过的数据上单独很差，加入 core-3 仅 +0.001/+0.005，RAGTruth（见过）+0.106）。v5 结果出来后直接运行。
 
+## 6c. 进行中（2026-10-15 下午，用户要求“按下一个方向来 v5 和知识图谱”）
+
+- **v5 检查** `code/v5_lime.py`，作业 **181303865**：①换证据测试：反事实验证集（未训练过）三分类准确率 + 把 A/B 的证据换成别篇摘要应变 C；真实 MedHallu 测试说法换证据后 P(支持) 应下降；②LIME（60 条真实说法，300 次扰动）：证据占比、说法/证据每词权重、证据权重落在“最匹配句”上的比例（附随机基线）。输出 `analysis/v5_lime.json`。
+- **知识图谱信号** `code/kg_build.py`（证据句+答案用 Qwen 极性规则抽三元组 → DeBERTa NLI 只保留原句蕴含的 → SapBERT 匹配答案三元组到同题证据边 → NLI(证据边→答案三元组)），作业 **181303866**（MedHallu，14,317 单元）、**181303867**（RAGTruth+HaluBench，20,748 单元）及 dgxa100 副本 **181303889**。评估 `analysis/kg_eval.py`（core3 vs core3+kg，ΔAUC 自助法区间）→ `analysis/kg_results.json`。图谱只作为校准器额外信号。
+- 教训：用 sed 生成作业脚本时，替换内容含 `|` 会出错并提交空脚本（已删除 181303868）；改用 Python 生成。
+
 ## 7. 其他待办
 
 1. 把 SHAP 结论（core-3 校准器、长度捷径）和 LIME 结论写进汇报 / PPT。

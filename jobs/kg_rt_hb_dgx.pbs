@@ -1,0 +1,24 @@
+#!/bin/bash
+# Knowledge-graph signal, RAGTruth and HaluBench; dgxa100 twin of the gpuhopper job
+#PBS -P pp62
+#PBS -q dgxa100
+#PBS -l ncpus=16
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=05:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N kg_rt_hb_dgx
+set -e
+# Twin of the gpuhopper job: run only if that job has not started.
+TWIN=181303867
+st=$(/opt/pbs/default/bin/qstat -xf $TWIN 2>/dev/null | awk /job_state/{print })
+if [ "$st" != "Q" ] && [ "$st" != "H" ]; then echo "twin $TWIN state=$st: not running here"; exit 0; fi
+/opt/pbs/default/bin/qdel $TWIN || { echo "could not delete twin $TWIN: not running here"; exit 0; }
+echo "deleted queued twin $TWIN; running on dgxa100"
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/kg_build.py --dataset ragtruth halubench
+echo DONE
