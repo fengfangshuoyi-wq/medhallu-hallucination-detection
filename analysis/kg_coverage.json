@@ -1,0 +1,186 @@
+{
+  "MedHallu": {
+    "Not Hallucinated": {
+      "answers": 999,
+      "triples": 2384,
+      "answers_with_an_edge": 12,
+      "linked_s_and_o": 169,
+      "edge_found": 16,
+      "drug_or_disease_both_ends": 40,
+      "share_linked": 0.07088926174496644,
+      "share_edge_found": 0.006711409395973154,
+      "share_drug_disease": 0.016778523489932886,
+      "share_answers_with_an_edge": 0.012012012012012012
+    },
+    "Hallucinated": {
+      "answers": 999,
+      "triples": 1760,
+      "answers_with_an_edge": 15,
+      "linked_s_and_o": 154,
+      "edge_found": 17,
+      "drug_or_disease_both_ends": 30,
+      "share_linked": 0.0875,
+      "share_edge_found": 0.009659090909090909,
+      "share_drug_disease": 0.017045454545454544,
+      "share_answers_with_an_edge": 0.015015015015015015
+    },
+    "relations": {
+      "side effect": 9,
+      "parent-child": 8,
+      "synergistic interaction": 8,
+      "associated with": 4,
+      "phenotype present": 3,
+      "expression present": 2
+    },
+    "examples": [
+      {
+        "triple": "well differentiated hepatocellular carcinoma | was not significantly different from | late differentiated hepatocellular carcinoma",
+        "kg_edges": [
+          "effect/phenotype:1402 -[phenotype present]- disease:7256_18902_16216_3243",
+          "disease:7256_18902_16216_3243 -[phenotype present]- effect/phenotype:1402"
+        ]
+      },
+      {
+        "triple": "well differentiated hepatocellular carcinoma | is not | early cancer",
+        "kg_edges": [
+          "disease:4993 -[parent-child]- disease:4992"
+        ]
+      },
+      {
+        "triple": "well differentiated hepatocellular carcinoma | is considered | early-stage cancer",
+        "kg_edges": [
+          "disease:4993 -[parent-child]- disease:4992"
+        ]
+      },
+      {
+        "triple": "aripiprazole | is not attributed to | dopamine modulation properties",
+        "kg_edges": [
+          "drug:DB01238 -[synergistic interaction]- drug:DB00988"
+        ]
+      }
+    ]
+  },
+  "CovidQA": {
+    "Hallucinated": {
+      "answers": 250,
+      "triples": 332,
+      "answers_with_an_edge": 1,
+      "linked_s_and_o": 15,
+      "drug_or_disease_both_ends": 3,
+      "edge_found": 1,
+      "share_linked": 0.045180722891566265,
+      "share_edge_found": 0.0030120481927710845,
+      "share_drug_disease": 0.009036144578313253,
+      "share_answers_with_an_edge": 0.004
+    },
+    "Not Hallucinated": {
+      "answers": 250,
+      "triples": 361,
+      "answers_with_an_edge": 2,
+      "linked_s_and_o": 20,
+      "drug_or_disease_both_ends": 7,
+      "edge_found": 6,
+      "share_linked": 0.055401662049861494,
+      "share_edge_found": 0.01662049861495845,
+      "share_drug_disease": 0.019390581717451522,
+      "share_answers_with_an_edge": 0.008
+    },
+    "relations": {
+      "phenotype present": 5,
+      "synergistic interaction": 1,
+      "parent-child": 1
+    },
+    "examples": [
+      {
+        "triple": "Chloroquine(CQ) | was compared with | Hydroxychloroquine(HCQ)",
+        "kg_edges": [
+          "drug:DB00608 -[synergistic interaction]- drug:DB01611"
+        ]
+      },
+      {
+        "triple": "Chikungunya | causes | fever disease",
+        "kg_edges": [
+          "disease:17941 -[phenotype present]- effect/phenotype:1945"
+        ]
+      },
+      {
+        "triple": "Chikungunya | causes | headache",
+        "kg_edges": [
+          "disease:17941 -[phenotype present]- effect/phenotype:2315"
+        ]
+      },
+      {
+        "triple": "Chikungunya | causes | vomiting",
+        "kg_edges": [
+          "disease:17941 -[phenotype present]- effect/phenotype:2013"
+        ]
+      }
+    ]
+  },
+  "PubMedQA": {
+    "Hallucinated": {
+      "answers": 250,
+      "triples": 622,
+      "linked_s_and_o": 64,
+      "answers_with_an_edge": 5,
+      "drug_or_disease_both_ends": 15,
+      "edge_found": 7,
+      "share_linked": 0.10289389067524116,
+      "share_edge_found": 0.011254019292604502,
+      "share_drug_disease": 0.024115755627009645,
+      "share_answers_with_an_edge": 0.02
+    },
+    "Not Hallucinated": {
+      "answers": 250,
+      "triples": 638,
+      "answers_with_an_edge": 17,
+      "linked_s_and_o": 96,
+      "edge_found": 19,
+      "drug_or_disease_both_ends": 20,
+      "share_linked": 0.15047021943573669,
+      "share_edge_found": 0.029780564263322883,
+      "share_drug_disease": 0.03134796238244514,
+      "share_answers_with_an_edge": 0.068
+    },
+    "relations": {
+      "parent-child": 8,
+      "associated with": 6,
+      "expression present": 5,
+      "synergistic interaction": 5,
+      "phenotype present": 3,
+      "interacts with": 1,
+      "indication": 1,
+      "target": 1,
+      "side effect": 1,
+      "off-label use": 1
+    },
+    "examples": [
+      {
+        "triple": "processed DSC2 protein | plays a role in maintaining | desmosome integrity and function",
+        "kg_edges": [
+          "gene/protein:1824 -[interacts with]- cellular_component:30057"
+        ]
+      },
+      {
+        "triple": "CXADR and F2RL1 | are associated with | blood pressure and obesity",
+        "kg_edges": [
+          "gene/protein:2150 -[expression present]- anatomy:178",
+          "gene/protein:1525 -[expression present]- anatomy:178"
+        ]
+      },
+      {
+        "triple": "magnesium sulfate | increased | CSF magnesium concentration",
+        "kg_edges": [
+          "drug:DB00653 -[synergistic interaction]- drug:DB14513"
+        ]
+      },
+      {
+        "triple": "cYP1B1 copy number variation | is a major contributor to | primary congenital glaucoma",
+        "kg_edges": [
+          "gene/protein:1545 -[associated with]- disease:20366",
+          "gene/protein:1545 -[associated with]- disease:11129_9277_5041"
+        ]
+      }
+    ]
+  }
+}

@@ -11,3 +11,4 @@ STDIN.*
 __pycache__/
 *.pyc
 tools/
+data_kg/

@@ -84,3 +84,31 @@ reasoning); the graph re-does the same check with lossier units (triples) and a 
 judge (DeBERTa NLI), so it carries almost no new information. Recommendation: do not
 develop the graph further as a detection signal and do not train a BERT/T5 extractor;
 if kept, use it only to explain a flagged answer (show the conflicting edge or sentence).
+
+## External knowledge graph: coverage check (2026-10-15, `analysis/kg_coverage.py`, `analysis/kg_coverage.json`)
+User's follow-up ideas: compare answer triples with an existing medical KG instead of an evidence
+graph, or merge the evidence graph into an existing KG. First question: can an existing KG say
+anything about our answers? PrimeKG (Harvard Dataverse doi:10.7910/DVN/IXA7BM, kg.csv 982 MB,
+8.1 M edge rows, 129,312 nodes: genes, diseases, phenotypes, drugs, anatomy, ...) in
+`data_kg/primekg/` (git-ignored). Medical data only. Linking = exact match of 1-5 word n-grams of
+the triple's subject / object to node names (lower bound; no synonyms).
+
+| | both ends linked | a PrimeKG edge connects them | answers with ≥1 edge |
+|---|---|---|---|
+| MedHallu (999 correct / 999 hallucinated) | 7.1% / 8.8% | **0.7% / 1.0%** | 1.2% / 1.5% |
+| CovidQA (250 / 250) | 5.5% / 4.5% | **1.7% / 0.3%** | 0.8% / 0.4% |
+| PubMedQA (250 / 250) | 15.0% / 10.3% | **3.0% / 1.1%** | 6.8% / 2.0% |
+
+Most edges found are unrelated to what the triple claims ("magnesium sulfate increased CSF
+magnesium" -> a drug-drug "synergistic interaction" edge); a few fit ("Chikungunya causes
+headache" -> disease-phenotype edge).
+
+**Conclusion.** A general KG stores generic relations (drug-indication, disease-phenotype,
+gene-disease) without negation or study context, while our answers state study findings for
+specific populations. Even with perfect synonym linking (say 3x the linked share) a KG edge
+would exist for only a few percent of answer triples. Under the agreed definition an
+external KG can only normalise entity names (merged graph, with each edge's source kept) and
+cannot support or refute faithfulness. Not pursued for H. A drug-safety signal (interactions,
+contraindications) for the Confidence module could still be useful for the agent's own
+medication questions; these benchmarks contain too few drug-disease triples (1–3%) to test it.
+OptimusKG (successor of PrimeKG) would not change the picture.
