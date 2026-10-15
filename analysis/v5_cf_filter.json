@@ -1,0 +1,103 @@
+{
+  "c_examples": 1848,
+  "dropped_abstracts": 501,
+  "dropped_by_kind": {
+    "same_abstract_minus_source/supported": 320,
+    "same_abstract_minus_source/contradicted": 180,
+    "related/contradicted": 1
+  },
+  "c_kinds_by_kept": {
+    "related": 699,
+    "same_abstract_minus_source": 648
+  },
+  "probes": {
+    "A_vs_B": {
+      "n": 2428,
+      "claim_only_acc": 0.5391268533772653,
+      "claim_only_auc": 0.5552610401982363,
+      "overlap_auc": 0.5379360508509997,
+      "number_missing_auc": 0.5731383447912737,
+      "length_auc": 0.4991667774915931,
+      "claim_only_auc_by_edit": {
+        "direction": 0.5332091417880356,
+        "negation": 0.5517236578302518,
+        "number": 0.5471756055363322,
+        "population": 0.5645904249013531,
+        "strength": 0.6228839642967068
+      }
+    },
+    "A_vs_C": {
+      "n": 2428,
+      "claim_only_acc": 0.5230642504118617,
+      "claim_only_auc": 0.5278396738761675,
+      "overlap_auc": 0.9758253516768942,
+      "number_missing_auc": 0.8117619399157006,
+      "length_auc": 0.4988142863734194,
+      "overlap_auc_by_c_kind": {
+        "related": 0.9965268482289951,
+        "same_abstract_minus_source": 0.9527435436745519
+      }
+    },
+    "B_vs_C": {
+      "n": 2428,
+      "claim_only_acc": 0.5082372322899505,
+      "claim_only_auc": 0.5088231342736715,
+      "overlap_auc": 0.9715252314431576,
+      "number_missing_auc": 0.7628718628629741,
+      "length_auc": 0.499759464674894,
+      "overlap_auc_by_c_kind": {
+        "related": 0.9946412942751236,
+        "same_abstract_minus_source": 0.9457512241043804
+      }
+    },
+    "overlap_auc_by_edit": {
+      "direction": {
+        "n": 249,
+        "auc": 0.5286124417348108
+      },
+      "negation": {
+        "n": 268,
+        "auc": 0.47176431276453556
+      },
+      "number": {
+        "n": 340,
+        "auc": 0.573083910034602
+      },
+      "population": {
+        "n": 243,
+        "auc": 0.5698487696658707
+      },
+      "strength": {
+        "n": 114,
+        "auc": 0.5505540166204985
+      }
+    }
+  },
+  "mixes": {
+    "full": {
+      "train": 11232,
+      "val": 999,
+      "train_labels": {
+        "B": 1769,
+        "C": 3695,
+        "A": 5768
+      },
+      "train_sources": {
+        "medcf": 3642,
+        "ragtruth": 7590
+      }
+    },
+    "cf": {
+      "train": 3642,
+      "val": 399,
+      "train_labels": {
+        "C": 1214,
+        "B": 1214,
+        "A": 1214
+      },
+      "train_sources": {
+        "medcf": 3642
+      }
+    }
+  }
+}

@@ -150,7 +150,8 @@ tmp/               临时文件和缓存
   - 词汇平衡 `balance_cues`：删掉“只有假说法带否定词/夸大词”的摘要直到两类频率相等（删 465 篇）→ 只看说法 A vs B AUC 0.646→0.581（夸大 0.82→0.61，否定 0.69→0.63）。
   - “没提到”改用**同一摘要删掉来源句**（剩余句与说法/来源句词重叠 ≥0.6 或数字仍出现则改用相关摘要）：难样本 1148 / 相关 700；词重叠 AUC 0.997→0.953（难样本 0.927）。参照：RAGTruth 真实标注 A vs C 词重叠 AUC 0.81、A vs B 0.61。
   - **人工抽查 3 条难样本有 2 条标签可疑**（剩余句换说法复述了结论，如 PBL 例）→ 新增 `code/v5_filter_c.py`：训练作业开头用原版核对模型给每条 C 打分，P(支持) 或 P(矛盾) ≥0.5 就删掉整篇摘要，再重建混合数据并重跑探针（`analysis/v5_cf_filter.json`）。代价：偏向原版已能判对的样本。
-- **训练作业已提交（10/15 02:00）**：`jobs/v5_train.pbs` = 过滤 + 训练 full + 训练 cf + 两个模型各重新核对三个测试集（输出 `output/v5/{full,cf}_{halubench,ragtruth,test_v3}.jsonl`），**作业号 181269903**（gpuhopper，3h）；dgxa100 副本 **181269904**（`jobs/v5_train_dgx.pbs`，带保护）。预计运行约 1h40m（MED-64 7,590 条训练 28 分钟）。
+- **v5 已完成（10/15 12:56，dgxa100 2h12m，158 SU）→ `analysis/FINDINGS_V5.md`**：过滤删掉 501/1848 条可疑“没提到”（难样本的 44%）。核对模型单独（同条件：直接判断、无聚焦）AUC：零样本 0.919/0.715/0.742（MedHallu/RAGTruth/HaluBench）；MED-64 0.886/0.842/0.690；**v5full 0.913/0.846/0.743**；v5cf 0.870/**0.792**/0.692。校准后 core3 0.941/0.783/0.855；+v5full 0.942/0.884/0.854；+v5cf 0.941/**0.835（+0.052，CI [0.026,0.079]，RAGTruth 未见过）**/0.858。结论：①反事实数据消除了 MED-64 的泛化损失（HaluBench 0.690→0.743）同时保留同领域提升；②在没见过的数据上微调不超过零样本，唯一例外是 v5cf→RAGTruth；③部署默认仍是零样本 core3，v5full 是“不伤泛化”的微调组件。未做：v5 的 LIME 检查。
+- 训练作业（10/15 02:00 提交）：`jobs/v5_train.pbs` = 过滤 + 训练 full + 训练 cf + 两个模型各重新核对三个测试集（输出 `output/v5/{full,cf}_{halubench,ragtruth,test_v3}.jsonl`），**作业号 181269903**（gpuhopper，3h）；dgxa100 副本 **181269904**（`jobs/v5_train_dgx.pbs`，带保护）。预计运行约 1h40m（MED-64 7,590 条训练 28 分钟）。
 
 #### 原计划（2026-10-13 20:40）
 - **第 1 步 生成反事实数据**：`code/v5_counterfactual.py`，作业 `jobs/v5_counterfactual.pbs`，**作业号 181143360**（gpuhopper，排队中；dgxa100 副本 181156450，见第 5 节“双队列排队”；先跑 20 条冒烟测试再跑全量）。3000 篇训练摘要 + 300 篇验证摘要（data/train、data/val = pqa_artificial；已核对与所有测试集无重叠）。每篇挑一句结果句 → 说法 + 只改一处事实的假说法（改动类型 number/direction/population/negation/strength，number/direction 权重 ×2）→ 两者用 v3 同一改写 prompt 改写 → 存与标签无关的蕴含检查分数。输出 `data_v5/cf_gen.jsonl`。
@@ -166,6 +167,7 @@ tmp/               临时文件和缓存
   - Qwen3-8B 新规则（否定/保留语气必须写进关系）：作业 `jobs/triples_qwen.pbs`，**181270069**。
   - OpenIE6（BERT-base，CPU）：环境在 `tools/openie6/venv`（Python 3.7.4，torch 1.4 CPU，transformers 2.6.0；**约 2.1 万个文件，实验后删除**以还 inode），nltk 数据 `tools/nltk_data`，`run.py` 已改为懒加载 rescoring。模型下载：第一次 copyq 作业 181270117 因 Zenodo 很慢（约 270 KB/s，2 小时只下 1.96/6.6 GB）超时；已改为 `wget -c` 断点续传、时限 9 小时、只解压 oie_model 和 conj_model，**作业 181273414**；预测作业 **181273415**（依赖下载）。tar 包是未压缩 tar，顺序：warmup_oie_model → rescore_model → oie_model → conj_model …
   - 评分（CPU）：`python3 code/triples_compare.py score` → `analysis/triples_compare.json`：否定/保留语气保留率、独立 NLI 裁判（DeBERTa-v3-base-mnli-fever-anli，已下载到 hf_cache）判 原句→三元组 蕴含/中立/矛盾、覆盖率、速度。
+- Qwen 第一版 prompt 因“Return [] if no fact”过严，58% 证据句为空，已改（结果存 `tmp/triples/qwen_prompt1.jsonl`）；第二版 1,543 条三元组（证据句空 21%），用时 605 s（1 GPU）。OpenIE6 4,100 条（几乎全覆盖），约 1,200 s（8 CPU 核，含加载）。OpenIE6 需要离线缓存 bert-base-cased / bert-large-cased（已下载到 `tools/openie6/data/pretrained_cache` 和 `tmp/xdg_cache`）。评分作业 **181294422**。
 - v5 评估脚本 `analysis/v5_eval.py`（已用 MED-64 验证：core-3 复现 0.941/0.783/0.855；MED-64 在没见过的数据上单独很差，加入 core-3 仅 +0.001/+0.005，RAGTruth（见过）+0.106）。v5 结果出来后直接运行。
 
 ## 7. 其他待办
