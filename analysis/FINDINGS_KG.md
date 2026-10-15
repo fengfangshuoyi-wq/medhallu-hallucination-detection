@@ -56,3 +56,31 @@ graph itself helps. Changes that could make it help, in order:
    classifier), so hypotheses and background are not treated as findings;
 2. match at the level of the evidence SENTENCE an edge came from, not only the edge;
 3. skip answers that yield no triple instead of imputing.
+
+## Version 2: the three fixes (2026-10-15, `code/kg_build2.py`, job 181313915, 9 min)
+Reuses the version-1 triples. (1) Qwen3-8B labels each evidence sentence's role; edges from
+aim/hypothesis sentences are dropped (MedHallu 937 of 9,322 sentences, HaluBench 648 of
+16,172, RAGTruth 9). (2) Whole triples matched with a biomedical sentence encoder
+(S-PubMedBert-MS-MARCO) instead of SapBERT on long phrases. (3) Each answer triple also
+compared with its top-3 evidence sentences (NLI sentence -> triple).
+
+| ΔAUC over core3 [95% CI] | MedHallu | RAGTruth | HaluBench |
+|---|---|---|---|
+| v1 (SapBERT edges) | +0.004 [+0.002, +0.006] | +0.014 [−0.003, +0.031] | −0.001 [−0.003, +0.001] |
+| v2 edges (no hypotheses, sentence encoder) | +0.002 [+0.000, +0.003] | +0.010 [−0.006, +0.026] | −0.001 [−0.002, +0.001] |
+| v2 sentences (answer triple vs top-3 sentences) | +0.003 [+0.001, +0.005] | +0.017 [+0.001, +0.036] | −0.000 [−0.002, +0.002] |
+| v2 all | +0.003 [+0.001, +0.005] | +0.014 [−0.005, +0.032] | −0.001 [−0.004, +0.001] |
+
+On answers that have usable triples only (refit on that subset): MedHallu best +0.005
+(n=3,945), RAGTruth +0.013 n.s. (n=478), HaluBench +0.001 n.s. (n=598). HaluBench
+medical subsets: no gain (CovidQA 0.953 -> 0.948–0.950; PubMedQA 0.935 -> 0.925–0.929).
+
+## Final conclusion
+The fixes did not help: every graph variant adds at most +0.004 on MedHallu, a borderline
++0.017 on RAGTruth (sentence matching, lower CI bound +0.001), and nothing on HaluBench,
+even where triples exist. The reason is redundancy: core3 already checks every claim
+against the full evidence with the LLM verifier (with evidence focus and numeric
+reasoning); the graph re-does the same check with lossier units (triples) and a smaller
+judge (DeBERTa NLI), so it carries almost no new information. Recommendation: do not
+develop the graph further as a detection signal and do not train a BERT/T5 extractor;
+if kept, use it only to explain a flagged answer (show the conflicting edge or sentence).
