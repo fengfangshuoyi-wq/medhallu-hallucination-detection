@@ -1,0 +1,10 @@
+{
+  "qwen": {
+    "negated_source_triples_without_negation": 142,
+    "of_which_contradict": 3
+  },
+  "openie6": {
+    "negated_source_triples_without_negation": 333,
+    "of_which_contradict": 26
+  }
+}

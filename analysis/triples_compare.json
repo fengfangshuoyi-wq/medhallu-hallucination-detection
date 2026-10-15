@@ -1,0 +1,56 @@
+{
+  "qwen": {
+    "triples": 1543,
+    "units": 1103,
+    "units_with_triples": 908,
+    "triples_per_unit": 1.398912058023572,
+    "source_entails_triple": 0.8833441348023331,
+    "neutral": 0.08878807517822424,
+    "triple_contradicts_source": 0.027867790019442645,
+    "negation_kept_when_source_negated": 0.5086505190311419,
+    "n_triples_from_negated_sources": 289,
+    "hedge_kept_when_source_hedged": 0.46747967479674796,
+    "n_triples_from_hedged_sources": 246,
+    "time": {
+      "seconds": 604.8879318237305,
+      "units": 1103,
+      "hardware": "1 GPU (gpuhopper H200)"
+    }
+  },
+  "openie6": {
+    "triples": 4100,
+    "units": 1103,
+    "units_with_triples": 1085,
+    "triples_per_unit": 3.71713508612874,
+    "source_entails_triple": 0.8580487804878049,
+    "neutral": 0.03902439024390244,
+    "triple_contradicts_source": 0.10292682926829268,
+    "negation_kept_when_source_negated": 0.4095744680851064,
+    "n_triples_from_negated_sources": 564,
+    "hedge_kept_when_source_hedged": 0.41952983725135623,
+    "n_triples_from_hedged_sources": 553,
+    "time": {
+      "seconds": 1200.0,
+      "units": 1103,
+      "hardware": "8 CPU cores (normal queue); approx., from job walltime incl. model loading"
+    }
+  },
+  "qwen_prompt1": {
+    "triples": 985,
+    "units": 1103,
+    "units_with_triples": 543,
+    "triples_per_unit": 0.8930190389845875,
+    "source_entails_triple": 0.8690355329949239,
+    "neutral": 0.09340101522842639,
+    "triple_contradicts_source": 0.03756345177664975,
+    "negation_kept_when_source_negated": 0.49333333333333335,
+    "n_triples_from_negated_sources": 225,
+    "hedge_kept_when_source_hedged": 0.436046511627907,
+    "n_triples_from_hedged_sources": 172,
+    "time": {
+      "seconds": 451.5978021621704,
+      "units": 1103,
+      "hardware": "1 GPU (gpuhopper H200)"
+    }
+  }
+}
