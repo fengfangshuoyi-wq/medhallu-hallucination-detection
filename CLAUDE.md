@@ -46,6 +46,7 @@
 
 - **任务**：医学问答的幻觉检测——给定问题、资料（knowledge/evidence）、答案，判断答案是否有幻觉。
 - **团队框架**（组长）：Reasoning f(Q,E)→(R,A)（组长）；**Hallucination (E,R,A)→H（用户）**；Confidence g(Q,E,R,A,S)→C（Chajie，决定交付/转人工）；Retrieval（Mark）。用户的输出 H 是 Confidence 的输入信号，因此应输出**校准后的概率**。
+- **评估范围（用户 2026-10-15 确定）**：只为 medical AI agent 服务，**只看医学数据**：MedHallu、HaluBench 的 CovidQA 和 PubMedQA 子集（以及将来 agent 自己的答案）。RAGTruth（MS MARCO 通用问答）、HaluBench 的 DROP / FinanceBench 不再作为决策依据，只作参考。
 - **幻觉定义（用户 2026-10-13 确定）**：假设给的证据一定正确；幻觉 = 说法与证据**矛盾**或证据**没提到**（只看 Faithfulness，不评判事实本身对错）。因此打分用 P(不支持) = P(矛盾)+P(没提到) = 1−P(支持)；矛盾/没提到的三分类只为与零样本 prompt 一致和可解释，不影响打分。事实性（Factuality）不在本模块范围内。
 - **计算资源**：NCI Gadi，项目 pp62，队列 gpuhopper（每作业 1 张 **H200 141GB**——不是 H100，作业日志 nvidia-smi 已确认；约 90 SU / GPU 小时）。Qwen3-8B 基座。
 
