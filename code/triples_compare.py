@@ -43,9 +43,14 @@ SYSTEM = (
     "- Put extra details in \"qual\" with only the keys that apply: population, comparison, value, unit, time. "
     "Losing other details is acceptable; changing the meaning is not.\n"
     "- Replace pronouns with what they refer to, using the context. Reuse the text's own words.\n"
-    "Return only a JSON list of {\"s\": subject, \"r\": relation, \"o\": object, \"qual\": {...}}. "
-    "Return [] if the text states no fact."
+    "- Every text that states something (a definition, finding, method or background fact) gives at least one "
+    "triple, e.g. \"Metformin is the first-line drug for type 2 diabetes.\" -> "
+    "[{\"s\": \"metformin\", \"r\": \"is the first-line drug for\", \"o\": \"type 2 diabetes\", \"qual\": {}}]. "
+    "Return [] only for text with no statement at all.\n"
+    "Return only a JSON list of {\"s\": subject, \"r\": relation, \"o\": object, \"qual\": {...}}."
 )
+# prompt 1 (2026-10-15 03:50) also said "Return [] if the text states no fact"; Qwen then returned []
+# for 58% of evidence sentences, including plain definitions. Its output is kept as qwen_prompt1.jsonl.
 EX_USER = ("Context: Does early surfactant treatment reduce mortality in premature infants?\n"
            "Text: No. Early surfactant did not lower 28-day mortality (12% vs 13%) in infants born before 30 weeks, "
            "although it may reduce chronic lung disease.")
@@ -215,7 +220,9 @@ def score(systems):
             "time": tm,
         }
         print(name, json.dumps(report[name], indent=1))
-    json.dump(report, open(f"{ROOT}/analysis/triples_compare.json", "w"), indent=2)
+    path = f"{ROOT}/analysis/triples_compare.json"
+    old = json.load(open(path)) if os.path.exists(path) else {}
+    json.dump({**old, **report}, open(path, "w"), indent=2)
 
 
 def main():
@@ -224,6 +231,7 @@ def main():
     par.add_argument("--pred", default=f"{OUT}/openie6_predictions.txt")
     par.add_argument("--seconds", type=float, default=None)
     par.add_argument("--hardware", default="CPU")
+    par.add_argument("--systems", nargs="+", default=["qwen", "openie6"])
     args = par.parse_args()
     if args.mode == "prepare":
         prepare()
@@ -232,7 +240,7 @@ def main():
     elif args.mode == "openie6":
         openie6(args.pred, args.seconds, args.hardware)
     else:
-        score(["qwen", "openie6"])
+        score(args.systems)
 
 
 if __name__ == "__main__":

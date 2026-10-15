@@ -1,0 +1,18 @@
+#!/bin/bash
+# Triple extraction comparison: score Qwen and OpenIE6 triples (polarity kept,
+# independent NLI judge, coverage, speed) on CPU -> analysis/triples_compare.json
+#PBS -P pp62
+#PBS -q normal
+#PBS -l ncpus=16
+#PBS -l mem=32GB
+#PBS -l walltime=01:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N triples_score
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1 OMP_NUM_THREADS=16
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/triples_compare.py score --systems qwen openie6 qwen_prompt1
+echo DONE
