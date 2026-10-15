@@ -131,7 +131,7 @@ def qwen():
 
 
 def openie6(pred_path, seconds=None, hardware="CPU"):
-    """OpenIE6 predictions.txt: a sentence line, then lines '<score>: (<arg1> ; <rel> ; <arg2>)', blank line."""
+    """OpenIE6 <out>.oie: a (NLTK-tokenised) sentence line, then lines '<score>: (<arg1>; <rel>; <arg2>)', blank line."""
     units = load_jsonl(f"{OUT}/units.jsonl")
     blocks, cur = [], None
     for line in open(pred_path, encoding="utf-8"):
@@ -141,7 +141,7 @@ def openie6(pred_path, seconds=None, hardware="CPU"):
             continue
         m = re.match(r"^\s*-?[\d.]+:\s*\((.*)\)\s*$", line)
         if m and cur is not None:
-            parts = [p.strip() for p in m.group(1).split(" ; ")]
+            parts = [p.strip() for p in m.group(1).split("; ")]
             if len(parts) >= 3:
                 cur["triples"].append({"s": parts[0], "r": parts[1], "o": " ".join(parts[2:]), "qual": {}})
         else:

@@ -21,10 +21,10 @@ python run.py --mode splitpredict --inp $ROOT/tmp/triples/sentences.txt --out $R
     --conj_model models/conj_model/epoch=28_eval_acc=0.854.ckpt --num_extractions 5
 SECS=$(( $(date +%s) - T0 ))
 ls -la $ROOT/tmp/triples/
-deactivate
+deactivate; module unload python3
 cd $ROOT
 module load python3/3.11.7
 source /scratch/pp62/envs/medical-ai-py311/bin/activate
-P=$(ls tmp/triples/openie6_predictions.txt* | head -1)
+P=tmp/triples/openie6_predictions.txt.oie
 python3 code/triples_compare.py openie6 --pred $P --seconds $SECS --hardware "8 CPU cores (normal queue)"
 echo DONE
