@@ -77,10 +77,11 @@ def evaluate(name, rng):
     # extraction / filter statistics
     tri = load_jsonl(f"{ROOT}/output/kg/{tag}_triples.jsonl")
     allt = [t for u in tri for t in u["triples"]]
-    ent = [t for t in allt if int(np.argmax(t["src_nli"])) == 0]
+    # the triples file is written before the NLI filter; entailment counts are in the job log
     out["extraction"] = {"units": len(tri), "units_without_triples": float(np.mean([not u["triples"] for u in tri])),
-                         "triples": len(allt), "entailed_by_source": len(ent) / max(1, len(allt)),
-                         "contradict_source": float(np.mean([int(np.argmax(t["src_nli"])) == 2 for t in allt]))}
+                         "triples": len(allt),
+                         "answer_triples_kept": int(sum(r["n_kept"] for r in kgr.values())),
+                         "answer_triples_extracted": int(sum(r["n_answer_triples"] for r in kgr.values()))}
     return out
 
 
