@@ -1,0 +1,50 @@
+{
+  "MedHallu": {
+    "answer-level alone: base": 0.9250462507886599,
+    "answer-level alone: v1": 0.9664947730513298,
+    "answer-level alone: v4": 0.9971801130459789,
+    "core3 (base + 2 claim features)": 0.9405383027338317,
+    "core3 with v4 instead of base": 0.997182117051987,
+    "core3 + v4 (4 features)": 0.9970933562858821,
+    "core3 with v4 instead of base delta CI": [
+      0.04809061021314937,
+      0.0651386538356842
+    ],
+    "core3 + v4 (4 features) delta CI": [
+      0.04910930700470236,
+      0.06431696544726236
+    ]
+  },
+  "CovidQA": {
+    "answer-level alone: base": 0.86236,
+    "answer-level alone: v1": 0.965136,
+    "answer-level alone: v4": 0.979936,
+    "core3 (base + 2 claim features)": 0.9520160000000001,
+    "core3 with v4 instead of base": 0.981792,
+    "core3 + v4 (4 features)": 0.978928,
+    "core3 with v4 instead of base delta CI": [
+      0.01740463771740833,
+      0.044752143219357325
+    ],
+    "core3 + v4 (4 features) delta CI": [
+      0.016844862477917544,
+      0.03874313277784859
+    ]
+  },
+  "PubMedQA": {
+    "answer-level alone: base": 0.9177759999999999,
+    "answer-level alone: v1": 0.8645120000000001,
+    "answer-level alone: v4": 0.9008959999999999,
+    "core3 (base + 2 claim features)": 0.9352959999999999,
+    "core3 with v4 instead of base": 0.933568,
+    "core3 + v4 (4 features)": 0.940832,
+    "core3 with v4 instead of base delta CI": [
+      -0.01222803098684149,
+      0.009232636538511032
+    ],
+    "core3 + v4 (4 features) delta CI": [
+      -0.0006103498869811318,
+      0.012178414946209965
+    ]
+  }
+}
