@@ -209,6 +209,7 @@ tmp/               临时文件和缓存
   ```
   用户要求分数"比正常略高一点，但站得住"；记录工时与 A 一致。
 - 已有任务：MED-40（W7, 504）、MED-41（480）、MED-42（576）、MED-43（648）、MED-44（200）、MED-45（W9 设计+试跑, 360）、MED-64（5 折核对模型, 576）、MED-65（最终评测与接口, 441）、MED-66（迭代1, 280）、MED-67（迭代2 数字, 288）、MED-68（迭代3 聚焦, 196）。均为"已完成"，Sprint 2。
+- **2026-10-21 更新（用户：上周 10/13–10/16 是 Week 10）**：MED-78/79/80 标题改为 "Week 10:"；MED-79 LIME 已完成（210 = 5×6×7，5h，阴性结果）；MED-80 v5 已完成（720 = 10×9×8，12h）；新建 **MED-94** 三元组抽取对比（343 = 7×7×7，7h）、**MED-95** 知识图谱（448 = 8×8×7，8h），均为已完成、Sprint 3。注意：MED-78/79/80 已被 DAQI YANG 于 10/14 19:28 从 Sprint 3 挪到 Sprint 2，未改回（等用户与 DAQI 确认）。
 - 2026-10-14 新建（标题都写 "Week 9:"，用户要求；Sprint 3 = sprint id 1，Sprint 2 = id 2）：MED-78 SHAP（已完成，336，7h）、MED-79 LIME（待办，Planned 240，预估 5h）、MED-80 v5（待办，Planned 720，预估 12h）。LIME / v5 完成后改为 Result + Contribution（Retrospective）并记录工时。
 - 写 Jira 的方式：在内置浏览器登录后用 REST API（/rest/api/3/issue，描述用 ADF：加粗段落标题 + 项目符号列表，仿 MED-65）；待办卡仿 MED-72 / MED-27 写 "Week N plan" + "Planned Contribution"，Basis 用 Prospective estimate。
 - 已知 Jira 文本问题：MED-43/MED-45 曾写 "FinanceBench near chance"（实际 0.69–0.70），用户尚未决定是否修正。
