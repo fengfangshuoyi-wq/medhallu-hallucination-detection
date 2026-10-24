@@ -197,7 +197,10 @@ tmp/               临时文件和缓存
 - **预先登记的比较（避免在测试集上挑结果）**：core3、core3+v4、core3+v6、core3+reasoned；其余为探索性。统一评估 `analysis/step1_eval.py` → `step1_eval.json`。
 - **v6**（`code/v6_answer_cf.py`，`jobs/v6.pbs` **182198133** + dgxa100 副本 **182198134**）：MedHallu 训练集作者结论做最小编辑（70% 改一个事实，30% 加一个证据没有的细节），原版=不幻觉、编辑版=幻觉（同作者文风，无文风捷径），提示词平衡 + 只看答案探针；与 data_v4 混合训练（v6 与 v4 唯一差别是这批数据）；评估 test_v3 / halubench / ragtruth + 行为测试。
 - **推理式答案级判断**（`code/reasoned_judge.py`，`jobs/reasoned_judge.pbs` **182198135**）：原版先写 ≤8 行检查再读 A/B 判断，零样本，MedHallu + HaluBench 医学子集。
-- 待用户许可：下载更大模型（Qwen3-14B/32B）做核对/答案级判断。
+- **10/25 上午结果**：推理式答案级判断（预先登记）**不显著**：CovidQA core3+reasoned 0.955（Δ [-0.003,+0.009]），PubMedQA 0.940（[-0.002,+0.013]）；单独 0.885 / 0.887（原版 0.865 / 0.919）。探索性：所有已训练答案级 adapter（v1,v2,v3,v3full,v4,v4rt）一起进校准器 → PubMedQA 0.949（vs core3+v4 +0.008 [0.001,0.015]），CovidQA 0.980，MedHallu 0.998。最差说法（max）等额外说法特征、v5full/v5cf/med64 微调核对特征叠加在 core3+v4 上均无增益（说法层已饱和）。
+- **PubMedQA 误差分析**：误报中约一半是作者观点/推测（证据确实没有，按用户定义判幻觉是对的，与 HaluBench 标注冲突）；漏报多为一个关键词被替换（VCAM-1→ICAM-1、left→right、stromal→tumor、multiple→single、dependent→independent、diagnostic→prognostic），核对模型常判"支持"；39% 漏报里有一个说法被核对模型拒绝但被平均稀释。HaluBench PubMedQA 每题只出现一次，无法与原结论配对算标注噪声。
+- 新作业：**zs2 182198373**（`code/zs_round2.py`：4 个直接 chat 格式答案级提示，预先登记 direct4 = 平均；数字推理提示 v2：四舍五入算匹配、证据没给的数字判 C）；**revise 182198717**（`code/revise_check.py`：原版按证据最小修改答案，特征 = 替换词比例 / 删除词比例 / Yes-No 翻转；预先登记 core3+revise、core3+v4+revise）。
+- 待用户许可：下载更大模型（Qwen3-14B/32B）做核对/答案级判断（已在对话中询问，未答复前不下载）。
 - 注意：pp62 inode 197.5K/202K（10/25），磁盘 467 GB（其他组员增长）。
 
 ## 7. 其他待办

@@ -1,0 +1,19 @@
+#!/bin/bash
+# Revision check: untuned Qwen3-8B minimally corrects each answer against the evidence (code/revise_check.py)
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=64GB
+#PBS -l walltime=02:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N revise
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/revise_check.py halubench --limit 16   # smoke test
+python3 code/revise_check.py halubench test_v3 --batch-size 64
+echo DONE

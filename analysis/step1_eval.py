@@ -2,11 +2,16 @@
 
 Answer-level scores: output/eval_<name>_on_<tag>.json (margin per test row): base (untuned),
 v1..v4rt (fine-tuned, Weeks 7-8), v6 (answer-level counterfactuals), reasoned (untuned,
-reason then verdict). Claim features: share of unsupported claims + worst claim (reasoned),
-as in core3. Pre-registered comparisons (2026-10-25, before v6 / reasoned results existed):
-core3, core3 + v4, core3 + v6, core3 + reasoned. Everything else is exploratory.
-Calibrators: logistic regression (as before) and, exploratory, gradient boosting (depth 2).
-5-fold grouped CV, out-of-fold; paired bootstrap ΔAUC vs core3. -> analysis/step1_eval.json
+reason then verdict), zs_* (untuned, four direct chat-format prompts; direct4 = their mean),
+revise (untuned minimal correction of the answer: shares of words replaced / deleted, Yes/No flip).
+Claim features: share of unsupported claims + worst claim (reasoned), as in core3; "[num2]"
+uses the revised numeric reasoning prompt (output/claims/*_num2.jsonl).
+Pre-registered comparisons, fixed before their results existed (2026-10-25): core3, core3 + v4,
+core3 + v6, core3 + reasoned (morning); core3 + direct4, core3 [num2] (10:40); core3 + revise,
+core3 + v4 + revise (10:50). Everything
+else is exploratory. Calibrators: logistic regression (as before) and, exploratory, gradient
+boosting (depth 2). 5-fold grouped CV, out-of-fold; paired bootstrap ΔAUC vs core3.
+-> analysis/step1_eval.json
 """
 import json, os, sys
 import numpy as np
@@ -22,10 +27,24 @@ from v5_eval import boot_delta
 SETS = (("MedHallu", "data_v3/test_v3.jsonl", "test_v3", "", None),
         ("CovidQA", "data_halubench/test.jsonl", "halubench", "_focus", ("covidQA",)),
         ("PubMedQA", "data_halubench/test.jsonl", "halubench", "_focus", ("pubmedQA",)))
-PLAN = [("core3", ["base"]), ("core3 + v4", ["base", "v4"]), ("core3 + v6", ["base", "v6"]),
-        ("core3 + reasoned", ["base", "reasoned"]),
-        ("core3 + v4 + v6", ["base", "v4", "v6"]), ("core3 + v6 + reasoned", ["base", "v6", "reasoned"]),
-        ("core3 + v4 + reasoned", ["base", "v4", "reasoned"])]
+ADAPTERS = ["v1", "v2", "v3", "v3full", "v4", "v4rt"]
+ZS = ["zs_dq", "zs_dqswap", "zs_qd", "zs_unsup"]
+# (label, answer-level scores, claim features); core3 must come first
+PLAN = [("core3", ["base"], "orig"),
+        ("core3 + v4", ["base", "v4"], "orig"), ("core3 + v6", ["base", "v6"], "orig"),
+        ("core3 + reasoned", ["base", "reasoned"], "orig"), ("core3 + direct4", ["base", "direct4"], "orig"),
+        ("core3 [num2]", ["base"], "num2"),
+        ("core3 + revise", ["base", "rev_sub", "rev_del", "rev_flip"], "orig"),
+        ("core3 + v4 + revise", ["base", "v4", "rev_sub", "rev_del", "rev_flip"], "orig"),
+        # exploratory
+        ("direct4 instead of base", ["direct4"], "orig"),
+        ("core3 + v4 + v6", ["base", "v4", "v6"], "orig"), ("core3 + v6 + reasoned", ["base", "v6", "reasoned"], "orig"),
+        ("core3 + v4 + reasoned", ["base", "v4", "reasoned"], "orig"),
+        ("core3 + v4 + direct4", ["base", "v4", "direct4"], "orig"), ("core3 + v4 [num2]", ["base", "v4"], "num2"),
+        ("core3 + all adapters", ["base"] + ADAPTERS, "orig"),
+        ("core3 + all adapters + v6", ["base"] + ADAPTERS + ["v6"], "orig"),
+        ("core3 + all adapters + v6 + reasoned + direct4", ["base"] + ADAPTERS + ["v6", "reasoned", "direct4"], "orig"),
+        ("core3 + all adapters + revise", ["base"] + ADAPTERS + ["rev_sub", "rev_del", "rev_flip"], "orig")]
 
 
 def gb_cv(X, y, folds):
@@ -37,30 +56,50 @@ def gb_cv(X, y, folds):
     return out
 
 
+def claim_cols(path, types):
+    if not os.path.exists(path):
+        return None, None
+    recs = [r for r in load_jsonl(path) if types is None or r.get("type") in types]
+    F = np.array([E.claim_features(r) for r in recs])
+    cols = np.column_stack([F[:, E.FEATURES.index("mean_lo_unsup")], F[:, E.FEATURES.index("max_lo_unsup_reasoned")]])
+    return recs, cols
+
+
 def main():
     rng = np.random.RandomState(11)
     res = {}
     for name, tp, tag, suf, types in SETS:
         rows = load_jsonl(f"{ROOT}/{tp}")
-        recs = [r for r in load_jsonl(f"{ROOT}/output/claims/full_{tag}{suf}.jsonl") if types is None or r.get("type") in types]
+        recs, cl = claim_cols(f"{ROOT}/output/claims/full_{tag}{suf}.jsonl", types)
+        recs2, cl2 = claim_cols(f"{ROOT}/output/claims/full_{tag}{suf}_num2.jsonl", types)
+        claims = {"orig": cl}
+        if recs2 is not None:
+            assert [r["id"] for r in recs2] == [r["id"] for r in recs]
+            claims["num2"] = cl2
         ids = [r["id"] for r in recs]
         y = np.array([r["gold"] == "Hallucinated" for r in recs], float)
-        F = np.array([E.claim_features(r) for r in recs])
-        cl = np.column_stack([F[:, E.FEATURES.index("mean_lo_unsup")], F[:, E.FEATURES.index("max_lo_unsup_reasoned")]])
         scores = {}
-        for s in ("base", "v1", "v2", "v3", "v4", "v4rt", "v6", "reasoned"):
+        for s in ["base"] + ADAPTERS + ["v6", "reasoned"] + ZS:
             p = f"{ROOT}/output/eval_{s}_on_{tag}.json"
             if os.path.exists(p):
                 preds = json.load(open(p))["preds"]
                 if all(preds[i] is not None for i in ids):
                     scores[s] = np.array([preds[i]["margin"] for i in ids])
+        p = f"{ROOT}/output/eval_revise_on_{tag}.json"
+        if os.path.exists(p):
+            preds = json.load(open(p))["preds"]
+            if all(preds[i] is not None for i in ids):
+                for f in ("sub", "del", "flip"):
+                    scores[f"rev_{f}"] = np.array([preds[i][f] for i in ids], float)
+        if all(s in scores for s in ZS):
+            scores["direct4"] = np.mean([scores[s] for s in ZS], 0)
         groups = E.groups_of(rows, ids); folds = E.fold_of(groups)
         r = {"n": int(len(y)), "alone": {s: float(roc_auc_score(y, v)) for s, v in scores.items()}, "lr": {}, "gb": {}}
         base_lr = None
-        for label, need in PLAN:
-            if not all(s in scores for s in need):
+        for label, need, src in PLAN:
+            if not all(s in scores for s in need) or src not in claims:
                 continue
-            X = np.column_stack([scores[s] for s in need] + [cl])
+            X = np.column_stack([scores[s] for s in need] + [claims[src]])
             p_lr, p_gb = E.cv_predict(X, y, folds), gb_cv(X, y.astype(int), folds)
             if label == "core3":
                 base_lr = p_lr
@@ -73,7 +112,7 @@ def main():
         for label in r["lr"]:
             a, g = r["lr"][label], r["gb"][label]
             ci = a.get("delta_ci_vs_core3")
-            print(f"  {label:<24} LR AUC {a['auc']:.3f} acc {a['acc']:.3f} ECE {a['ece']:.3f}"
+            print(f"  {label:<48} LR AUC {a['auc']:.3f} acc {a['acc']:.3f} ECE {a['ece']:.3f}"
                   + (f"  Δ CI [{ci[0]:+.3f}, {ci[1]:+.3f}]" if ci else "") + f" | GB AUC {g['auc']:.3f} acc {g['acc']:.3f}")
     json.dump(res, open(f"{ROOT}/analysis/step1_eval.json", "w"), indent=2)
 
