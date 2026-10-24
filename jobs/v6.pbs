@@ -1,0 +1,26 @@
+#!/bin/bash
+# v6 answer-level judge: answer-level counterfactuals (code/v6_answer_cf.py) + v4's data, train, evaluate
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=04:30:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N v6
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/v6_answer_cf.py generate --n-train 16 --n-val 0   # smoke test
+python3 code/v6_answer_cf.py generate
+python3 code/v6_answer_cf.py build
+OUT=output/qwen3-8b-lora-v6
+python3 code/train_lora.py --model /scratch/pp62/models/Qwen3-8B --precision bf16 --data-dir /scratch/pp62/yf1199/data_v6 --output $OUT --epochs 1 --batch-size 4 --grad-accum 4 --max-length 2048
+python3 code/evaluate.py --precision bf16 --adapter $OUT/final --test data_v3/test_v3.jsonl --out output/eval_v6_on_test_v3.json
+python3 code/evaluate.py --precision bf16 --adapter $OUT/final --test data_halubench/test.jsonl --out output/eval_v6_on_halubench.json
+python3 code/evaluate.py --precision bf16 --adapter $OUT/final --test data_ragtruth/test_qa.jsonl --out output/eval_v6_on_ragtruth.json
+python3 code/eval_ablation.py --adapter $OUT/final --limit 400 --out output/ablation_v6_finetuned.json
+echo DONE

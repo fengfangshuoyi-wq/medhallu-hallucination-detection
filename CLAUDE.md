@@ -188,6 +188,18 @@ tmp/               临时文件和缓存
 - 原计划：知识图谱信号 `code/kg_build.py`（证据句+答案用 Qwen 极性规则抽三元组 → DeBERTa NLI 只保留原句蕴含的 → SapBERT 匹配答案三元组到同题证据边 → NLI(证据边→答案三元组)），作业 **181303866**（MedHallu，14,317 单元）、**181303867**（RAGTruth+HaluBench，20,748 单元）及 dgxa100 副本 **181303889**。评估 `analysis/kg_eval.py`（core3 vs core3+kg，ΔAUC 自助法区间）→ `analysis/kg_results.json`。图谱只作为校准器额外信号。
 - 教训：用 sed 生成作业脚本时，替换内容含 `|` 会出错并提交空脚本（已删除 181303868）；改用 Python 生成。
 
+## 6d. 进行中：优化第一步（答案级判断）+ 探索提高准确率（用户 2026-10-25 授权：不休眠、持续优化、可探索其他方法）
+
+- **当前最好配置 = core3 + v4**（原版 + v4 两个答案级分数 + 两个说法特征，LR 校准；`analysis/step1_ft.py` → `step1_ft.json`）：MedHallu 0.997（v4 训练过同来源，不算泛化）、**CovidQA 0.979（+0.027 [0.016,0.039]）**、**PubMedQA 0.941（+0.006 [0.0002,0.011]）**；校准后准确率 0.976 / 0.926 / 0.868。
+- CovidQA 捷径检查：正确答案 100% 原文摘抄、幻觉 10%，“是否摘抄”单规则 AUC 0.948；只看摘抄组（276 条，26 幻觉）v4 单独 0.98 vs 原版 0.87 → v4 的 CovidQA 能力部分真实。
+- 各答案级微调模型作为 core3 额外特征（`analysis/adapters_med.py`）：CovidQA 靠 RAGTruth 数据（v4rt 0.976），PubMedQA 无单模型超过原版（v1 加入最高 0.951 但 v1 有文风捷径，不可信）。HaluBench PubMedQA 幻觉 = 作者结论被反转/改数字（与 MedHallu 训练幻觉类型不同）。
+- 梯度提升校准器不优于 LR（PubMedQA 0.921 vs 0.941）→ 保留 LR。
+- **预先登记的比较（避免在测试集上挑结果）**：core3、core3+v4、core3+v6、core3+reasoned；其余为探索性。统一评估 `analysis/step1_eval.py` → `step1_eval.json`。
+- **v6**（`code/v6_answer_cf.py`，`jobs/v6.pbs` **182198133** + dgxa100 副本 **182198134**）：MedHallu 训练集作者结论做最小编辑（70% 改一个事实，30% 加一个证据没有的细节），原版=不幻觉、编辑版=幻觉（同作者文风，无文风捷径），提示词平衡 + 只看答案探针；与 data_v4 混合训练（v6 与 v4 唯一差别是这批数据）；评估 test_v3 / halubench / ragtruth + 行为测试。
+- **推理式答案级判断**（`code/reasoned_judge.py`，`jobs/reasoned_judge.pbs` **182198135**）：原版先写 ≤8 行检查再读 A/B 判断，零样本，MedHallu + HaluBench 医学子集。
+- 待用户许可：下载更大模型（Qwen3-14B/32B）做核对/答案级判断。
+- 注意：pp62 inode 197.5K/202K（10/25），磁盘 467 GB（其他组员增长）。
+
 ## 7. 其他待办
 
 1. 把 SHAP 结论（core-3 校准器、长度捷径）和 LIME 结论写进汇报 / PPT。
