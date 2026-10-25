@@ -1,0 +1,104 @@
+# Step 1 (answer-level judgment): fine-tuning, zero-shot variants, honest evaluation (2026-10-25)
+
+Medical data only: MedHallu test_v3 (4,995 answers; v1-v4 were trained on MedHallu training
+data, so MedHallu is **in-distribution** for them), HaluBench CovidQA (500) and PubMedQA (500),
+unseen by every model. Hallucination = the evidence contradicts the answer or does not
+mention it (evidence assumed correct). All scores come from Qwen3-8B (untuned unless stated).
+
+core3 = untuned answer-level margin ("base", fine-tuning prompt format) + mean unsupported
+claim log-odds + worst numeric claim (reason-then-score); logistic-regression calibrator.
+Code: `analysis/step1_eval.py` (all comparisons, → `step1_eval.json`), `analysis/label_budget.py`
+(→ `label_budget.json`), `code/zs_round2.py`, `code/reasoned_judge.py`, `code/revise_check.py`,
+`code/v6_answer_cf.py`, `code/v7_chat_data.py`.
+
+## Evaluation protocol
+- **Per-set CV** (as before): 5-fold grouped CV, calibrator fitted on labels of the same set.
+- **Leave-one-dataset-out (LODO, new)**: calibrator fitted on the other two medical sets (equal
+  weight per set) and applied to the third without any of its labels. This is what deploying
+  on the agent looks like before any of its answers are labelled.
+- Paired bootstrap over question groups for ΔAUC 95% CI (vs core3, per-set CV).
+- Pre-registered comparisons, fixed before their results existed: core3 + v4 / + v6 / +
+  reasoned (morning), + direct4, core3 [num2] (10:40), + revise (10:50), + v6b (11:10), + v7
+  (11:40). Everything else is exploratory.
+
+## Results (AUC / accuracy at p = 0.5)
+
+| | MedHallu CV | CovidQA CV | PubMedQA CV | MedHallu LODO | CovidQA LODO | PubMedQA LODO |
+|---|---|---|---|---|---|---|
+| core3 | 0.941 / 0.870 | 0.952 / 0.896 | 0.935 / 0.868 | 0.939 / 0.848 | 0.939 / 0.834 | 0.937 / 0.832 |
+| **zero-shot** | | | | | | |
+| + direct4 (pre-reg.) | **0.954** / 0.890 | **0.964** / 0.912 | 0.938 / 0.872 | 0.950 / 0.862 | 0.959 / 0.842 | 0.939 / 0.840 |
+| Δ CI | [+0.010, +0.017] | [+0.005, +0.020] | [−0.002, +0.009] | | | |
+| + reasoned (pre-reg.) | **0.950** / 0.883 | 0.955 / 0.902 | 0.940 / 0.866 | 0.947 / 0.861 | 0.944 / 0.858 | 0.943 / 0.846 |
+| Δ CI | [+0.007, +0.013] | [−0.003, +0.010] | [−0.002, +0.013] | | | |
+| + direct4 + reasoned (expl.) | 0.956 / 0.893 | 0.962 / 0.900 | 0.941 / 0.868 | 0.952 / 0.863 | 0.955 / 0.848 | 0.941 / 0.840 |
+| core3 [num2] (pre-reg.) | 0.940 / 0.871 | 0.949 / 0.890 | 0.938 / 0.868 | 0.939 / 0.847 | 0.936 / 0.832 | 0.939 / 0.834 |
+| + revise (pre-reg.) | 0.944 / 0.878 | 0.951 / 0.886 | 0.934 / 0.868 | 0.942 / 0.856 | 0.942 / 0.846 | 0.938 / 0.850 |
+| **fine-tuned** | | | | | | |
+| + v4 (pre-reg.) | 0.997 / 0.976 * | **0.979** / 0.926 | 0.941 / 0.868 | 0.993 / 0.939 * | 0.974 / 0.922 | 0.928 / **0.780** |
+| + all 6 adapters (expl.) | 0.998 / 0.985 * | 0.980 / 0.936 | 0.949 / 0.872 | 0.988 / 0.920 * | 0.967 / 0.898 | 0.921 / **0.726** |
+
+\* in-distribution (v4 and the other adapters were trained on MedHallu training data).
+Pending: v6, v6b, v7 (jobs 182198133, 182199058, 182202105).
+
+## Findings
+1. **Prompt format of the untuned judge matters most among zero-shot changes.** The untuned
+   step-1 score read the fine-tuning prompt format. Four chat-format single-letter prompts with
+   the definition stated (evidence first; letters swapped; question first; "does it state
+   anything unsupported"), averaged (direct4): alone MedHallu 0.954 vs 0.925, CovidQA 0.947 vs
+   0.865, PubMedQA 0.921 vs 0.919. In the calibrator significant on MedHallu and CovidQA, and
+   not worse anywhere under LODO. Cost: 4 forward passes per answer (~2 min per 1,000 answers
+   on one H200).
+2. **Reason-then-verdict judge** (≤ 8 lines, then A/B): alone worse (verdicts saturate near
+   ±20 log-odds), in the calibrator +0.009 on MedHallu (significant), not significant on
+   HaluBench, small gains under LODO. It caught 4 of 7 inspected single-term swaps (single vs
+   multiple target, tumour vs stromal compartment, prognosis vs diagnosis, ICAM-1 vs VCAM-1)
+   but accepts statements that are "not explicitly stated but plausible".
+3. **Fine-tuning (v4)** gives the largest gains where its training data match (MedHallu,
+   CovidQA), but its scores shift on PubMedQA: with the calibrator fitted elsewhere, accuracy
+   drops 0.832 → 0.780 (ECE 0.19; false alarms 2%, recall 58%). Stacking all six adapters looked
+   best in per-set CV (PubMedQA 0.949, Δ [+0.004, +0.023]) and is the worst under LODO (0.921 /
+   0.726): **per-set CV overstated stacking.**
+4. **Label budget** (`label_budget.json`, n labelled answers of the target set added to the
+   other two sets, 30 repeats): core3 + v4 on PubMedQA 0.780 (n = 0) → 0.858 (25) → 0.857
+   (50) → 0.861 (100) → 0.864 (200); MedHallu 0.939 → 0.957 (50); CovidQA 0.922 → 0.928 (50).
+   **About 100 labelled agent answers are enough to fit the calibrator**; a trustworthy test
+   needs more.
+5. Label-free alternative tested and rejected: standardising each feature on the target set's
+   own (unlabelled) answers repairs LODO accuracy at the benchmarks' 50% hallucination rate
+   (core3 + v4 PubMedQA 0.780 → 0.858) but assumes the same rate: at 10% hallucinated answers
+   false alarms rise to 0.35-0.42 (raw features: unchanged). A real agent's rate is unknown and
+   probably low, so labels are needed.
+6. **Did not help:** gradient-boosting calibrator; worst-claim / number-of-rejected-claims
+   features; the fine-tuned claim verifiers (med64, v5full, v5cf) on top of core3 + v4 (all
+   CIs include 0: the claim layer is saturated); numeric reasoning prompt v2 (rounding
+   tolerance, "not given" → C; B vs C does not change the unsupported features); revision
+   check (alone strong — CovidQA answers changed: hallucinated 88%, correct 8%; PubMedQA 69%
+   vs 20%; MedHallu 75% vs 21% — but it overlaps with the claim verifier: +0.003 on MedHallu
+   only).
+7. **Error analysis, PubMedQA** (core3 + v4 at 0.5: 38 missed, 28 false alarms of 500):
+   - About half of the 12 strongest false alarms are statements the abstract does not
+     contain: author opinions, recommendations, speculation ("Dietitians have the expertise
+     to teach chefs ...", "does not deserve further development", "replaced surgery as the
+     golden standard"). Under our definition these flags are correct; HaluBench labels the
+     original conclusions "Not Hallucinated". PubMedQA accuracy therefore understates
+     accuracy under our definition.
+   - Missed hallucinations are mostly one swapped term (VCAM-1 → ICAM-1, left → right
+     ventricular, stromal → tumour compartment, multiple → single target, Bcl-2-dependent →
+     independent, diagnostic → prognostic). The claim verifier rates the mostly matching
+     claim as supported. In 39% of misses it did reject one claim, but the mean over claims
+     diluted it, and the maximum does not help because 15% of the correct answers it passes also
+     contain a rejected claim (author speculation).
+   - HaluBench PubMedQA has each question once, so answers cannot be paired with the original
+     conclusions; label noise cannot be estimated (one inspected miss showed no visible edit).
+8. **v6 data check:** the fabricate edits gave an answer-only shortcut (answer-only TF-IDF
+   probe AUC 0.967 on fabricate pairs: the hallucinated version is the one with an extra
+   sentence, often "Additionally, ..."; other edits 0.53-0.68). v6b adds supported additions
+   as the correct side of each fabricate pair (both sides then carry an extra sentence) and
+   checks both added sentences against the abstract with the claim verifier.
+
+## Recommendation so far
+- Cheapest robust gain: replace / complement the untuned step-1 score with direct4 (zero-shot,
+  4 forward passes), optionally the reasoned judge.
+- Fine-tuned answer-level judges help most when the calibrator can be fitted on labelled
+  answers of the target source; label ~100 agent answers before deploying the calibrator.

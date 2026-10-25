@@ -14,8 +14,12 @@ numeric2  Step 5 again with a revised reasoning prompt: rounding counts as a mat
           HaluBench CovidQA / PubMedQA are the fair check.
           -> output/claims/full_<tag><suffix>_num2.jsonl (same records; numeric claims
           get the new reasoned view, p_direct is kept)
+With --adapter / --prefix the same four judge prompts score a fine-tuned adapter (v7: v4's data
+in this chat format) -> output/eval_<prefix>_<variant>_on_<tag>.json, and "ablation" runs the
+behaviour tests on 400 MedHallu answers (dq prompt): evidence removed, evidence of another
+question -> output/ablation_<prefix>.json.
 """
-import argparse, json, math, os, sys, time
+import argparse, json, math, os, random, sys, time
 
 sys.path.insert(0, os.path.dirname(__file__))
 from claims_common import (VERIFY_LETTERS, VERIFY_SYSTEM, VERIFY_USER, chat, dump_jsonl, focus_evidence,
@@ -55,7 +59,7 @@ NUMERIC2_USER = (
 )
 
 
-def run_judges(model, tok):
+def run_judges(model, tok, prefix="zs"):
     for tag, path, _, types in SETS:
         rows = load_jsonl(f"{ROOT}/{path}")
         idx = [i for i, r in enumerate(rows) if not types or r.get("type") in types]
@@ -67,7 +71,7 @@ def run_judges(model, tok):
             for j, i in enumerate(idx):
                 ph, pf = max(p[j][hall], 1e-9), max(p[j][1 - hall], 1e-9)
                 preds[i] = {"margin": math.log(ph) - math.log(pf)}
-            out = f"{ROOT}/output/eval_zs_{name}_on_{tag}.json"
+            out = f"{ROOT}/output/eval_{prefix}_{name}_on_{tag}.json"
             json.dump({"n": len(idx), "types": types, "seconds": time.time() - t0, "preds": preds}, open(out, "w"))
             print(f"saved {out}: {len(idx)} answers, {time.time() - t0:.0f}s", flush=True)
 
@@ -96,14 +100,40 @@ def run_numeric2(model, tok, batch_size):
         print(f"saved {out}: {len(num)} numeric claims re-checked, {time.time() - t0:.0f}s", flush=True)
 
 
+def run_ablation(model, tok, prefix, n=400):
+    """Does the judge read the evidence? Same answers scored with the real evidence, with no
+    evidence and with the evidence of a different question (dq prompt)."""
+    from sklearn.metrics import roc_auc_score
+    rows = load_jsonl(f"{ROOT}/data_v3/test_v3.jsonl")
+    rng = random.Random(0)
+    idx = rng.sample(range(len(rows)), n)
+    qka = [parse(rows[i]["prompt"]) for i in idx]
+    others = [qka[(j + 1) % n][1] for j in range(n)]
+    user, letters, hall = JUDGES["dq"]
+    y = [rows[i]["completion"] == "Hallucinated" for i in idx]
+    res = {}
+    for cond, ks in (("real evidence", [k for _, k, _ in qka]), ("no evidence", ["(none)"] * n), ("other question's evidence", others)):
+        p = letter_probs(model, tok, [chat(tok, J_SYSTEM, user.format(q=q, k=k, a=a)) for (q, _, a), k in zip(qka, ks)], letters)
+        m = [math.log(max(x[hall], 1e-9)) - math.log(max(x[1 - hall], 1e-9)) for x in p]
+        res[cond] = {"auc": roc_auc_score(y, m), "flagged": sum(v > 0 for v in m) / n,
+                     "flagged_correct_answers": sum(v > 0 for v, t in zip(m, y) if not t) / max(1, n - sum(y))}
+    out = f"{ROOT}/output/ablation_{prefix}.json"
+    json.dump(res, open(out, "w"), indent=2)
+    print(f"saved {out}: {json.dumps(res)}", flush=True)
+
+
 def main():
     par = argparse.ArgumentParser()
-    par.add_argument("modes", nargs="+", choices=["judges", "numeric2"])
+    par.add_argument("modes", nargs="+", choices=["judges", "numeric2", "ablation"])
     par.add_argument("--batch-size", type=int, default=48)
+    par.add_argument("--adapter", default=None, help="LoRA adapter to score (default: untuned model)")
+    par.add_argument("--prefix", default="zs", help="output name prefix for judges / ablation")
     args = par.parse_args()
-    model, tok = load_model(MODEL)
+    model, tok = load_model(MODEL, args.adapter)
     if "judges" in args.modes:
-        run_judges(model, tok)
+        run_judges(model, tok, args.prefix)
+    if "ablation" in args.modes:
+        run_ablation(model, tok, args.prefix)
     if "numeric2" in args.modes:
         run_numeric2(model, tok, args.batch_size)
 

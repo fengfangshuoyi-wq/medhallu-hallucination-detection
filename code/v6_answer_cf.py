@@ -19,6 +19,14 @@ separate the labels (the Week 8 shortcut).
                   with the round-trip entailment prompt -> data_v6/cf_gen.jsonl
   build    (CPU)  filter, balance cue words (as v5), answer-only probe, mix with data_v4
                   -> data_v6/{train,val}.jsonl, analysis/v6_cf.json, analysis/v6_cf_sample.md
+
+--variant b (v6b) fixes a shortcut found in v6's data: a fabricated detail is an added
+sentence, so the answer text alone gave it away (answer-only probe AUC 0.97 on fabricate
+pairs: longer, "Additionally ..."). In v6b the correct side of a fabricate pair gets an
+added sentence too, one the abstract DOES state ("support" edit), and both added sentences
+are checked against the abstract with the claim verifier (fabricated: p_sup <= 0.2,
+supported: p_sup >= 0.8). Population edits only replace a population the answer names.
+Output: data_v6b/, analysis/v6b_cf.json, analysis/v6b_cf_sample.md.
 """
 import argparse, json, os, random, re, sys, time
 from collections import Counter
@@ -27,7 +35,6 @@ sys.path.insert(0, os.path.dirname(__file__))
 from paths import MODEL, ROOT
 
 SEED = 42
-OUT = f"{ROOT}/data_v6"
 P_FABRICATE = 0.3
 
 SYSTEM = (
@@ -49,6 +56,22 @@ SYSTEM = (
     "anything else.\n"
     "Return only JSON: {\"edited_answer\": ..., \"changed\": \"old -> new\"}"
 )
+SYSTEM_B = (SYSTEM
+    .replace("- population: change the population or subgroup to a different one.\n",
+             "- population: change the population or subgroup the answer names to a different one. If the answer "
+             "names no population or subgroup, return an empty edited_answer.\n")
+    .replace("(a mechanism, a subgroup result, a side effect, a number, a follow-up outcome)",
+             "(a number, a subgroup result, a secondary outcome)")
+    .replace("that the abstract does not mention.\n",
+             "that the abstract does not mention.\n"
+             "- support: add ONE short clause or sentence with a specific result that the abstract DOES state (a "
+             "number, a subgroup result, a secondary outcome), so that the answer stays correct.\n")
+    .replace("The edited answer must be wrong with respect to the abstract.",
+             "For every type except support, the edited answer must be wrong with respect to the abstract.")
+    .replace("Return only JSON: {\"edited_answer\": ..., \"changed\": \"old -> new\"}",
+             "Return only JSON: {\"edited_answer\": ..., \"changed\": \"old -> new\", \"claim\": ...}. For fabricate "
+             "and support, \"claim\" is the added information as one self-contained sentence; otherwise leave it empty."))
+
 EX_USER = (
     "Abstract:\nWe followed 412 adults with type 2 diabetes for 2 years. Patients on metformin had lower "
     "HbA1c than patients on diet alone (7.1% vs 7.9%, p<0.01). Weight did not differ.\n\n"
@@ -60,6 +83,7 @@ EX_ASSISTANT = json.dumps({
     "edited_answer": "Metformin raised HbA1c compared with diet alone in adults with type 2 diabetes, "
                      "without a difference in weight.",
     "changed": "lowered -> raised"})
+EX_ASSISTANT_B = json.dumps({**json.loads(EX_ASSISTANT), "claim": ""})
 
 CUES = {
     "negation": re.compile(r"\b(not|no|never|without|neither|nor|fail(?:s|ed)?\s+to)\b|n't\b", re.I),
@@ -68,7 +92,7 @@ CUES = {
 }
 
 
-def parse_edit(raw, original):
+def parse_edit(raw, original, need_claim=False):
     start = raw.find("{")
     if start < 0:
         return None
@@ -80,12 +104,16 @@ def parse_edit(raw, original):
     norm = lambda t: re.sub(r"\s+", " ", t.lower()).strip()
     if not e or norm(e) == norm(original) or len(e.split()) > 1.8 * len(original.split()) + 25:
         return None
-    return {"edited": e, "changed": str(obj.get("changed", "")).strip()}
+    c = str(obj.get("claim", "")).strip()
+    if need_claim and not c:
+        return None
+    return {"edited": e, "changed": str(obj.get("changed", "")).strip(), **({"claim": c} if need_claim else {})}
 
 
 def generate(args):
     import torch
-    from claims_common import ENTAIL_LETTERS, ENTAIL_SYSTEM, ENTAIL_USER, chat, dump_jsonl, letter_probs, load_model
+    from claims_common import (ENTAIL_LETTERS, ENTAIL_SYSTEM, ENTAIL_USER, VERIFY_LETTERS, VERIFY_SYSTEM, VERIFY_USER,
+                               chat, dump_jsonl, letter_probs, load_model)
     from prepare_data_v2 import load_rows
     from v5_counterfactual import edit_type, generate as gen, norm, test_texts
     rng = random.Random(SEED)
@@ -102,18 +130,21 @@ def generate(args):
                 skipped["abstract in a test set"] += 1
                 continue
             edit = "fabricate" if rng.random() < P_FABRICATE else edit_type(r["gt"], rng)
-            items.append({"split": split, "q": r["q"], "k": r["k"], "original": r["gt"], "edit": edit})
+            items.append({"split": split, "q": r["q"], "k": r["k"], "original": r["gt"], "edit": edit, "pair": len(items)})
+            if args.variant == "b" and edit == "fabricate":
+                items.append({**items[-1], "edit": "support"})
             got += 1
     print(f"{len(items)} answers {dict(Counter(i['split'] for i in items))}; edits {dict(Counter(i['edit'] for i in items))}; "
           f"skipped {dict(skipped)}", flush=True)
     model, tok = load_model(MODEL)
     torch.manual_seed(SEED)
-    prompts = [chat(tok, SYSTEM, f"Abstract:\n{i['k']}\n\nQuestion:\n{i['q']}\n\nAnswer:\n{i['original']}\n\n"
-                                 f"Edit type: {i['edit']}", (EX_USER, EX_ASSISTANT)) for i in items]
+    system, example = (SYSTEM_B, EX_ASSISTANT_B) if args.variant == "b" else (SYSTEM, EX_ASSISTANT)
+    prompts = [chat(tok, system, f"Abstract:\n{i['k']}\n\nQuestion:\n{i['q']}\n\nAnswer:\n{i['original']}\n\n"
+                                 f"Edit type: {i['edit']}", (EX_USER, example)) for i in items]
     raws = gen(model, tok, prompts, 320, False, args.batch_size, "edits")
     kept = []
     for i, raw in zip(items, raws):
-        e = parse_edit(raw, i["original"])
+        e = parse_edit(raw, i["original"], args.variant == "b" and i["edit"] in ("fabricate", "support"))
         if e is None:
             skipped["unparsable or unchanged"] += 1
             continue
@@ -123,8 +154,16 @@ def generate(args):
                                   for i in kept], ENTAIL_LETTERS)
     for i, q in zip(kept, p):
         i["original_states_edited"] = round(q[0], 4)
-    os.makedirs(OUT, exist_ok=True)
-    dump_jsonl(kept, f"{OUT}/cf_gen.jsonl")
+    if args.variant == "b":
+        # is the added sentence in the abstract? (the label of a fabricate / support edit depends on it)
+        added = [i for i in kept if "claim" in i]
+        pv = letter_probs(model, tok, [chat(tok, VERIFY_SYSTEM, VERIFY_USER.format(evidence=i["k"], claim=i["claim"]))
+                                       for i in added], VERIFY_LETTERS)
+        for i, q in zip(added, pv):
+            i["claim_p_sup"] = round(q[0], 4)
+    out = out_dir(args)
+    os.makedirs(out, exist_ok=True)
+    dump_jsonl(kept, f"{out}/cf_gen.jsonl")
     print(f"saved {len(kept)} edits; skipped {dict(skipped)}", flush=True)
 
 
@@ -133,9 +172,23 @@ def build(args):
     from claims_common import dump_jsonl, load_jsonl
     from prepare_data import build_prompt
     rng = random.Random(SEED)
-    gen = load_jsonl(f"{OUT}/cf_gen.jsonl")
-    items = [i for i in gen if i["original_states_edited"] < 0.5]
-    report = {"generated": len(gen), "edit_changed_meaning": len(items)}
+    out, tag = out_dir(args), "v6b" if args.variant == "b" else "v6"
+    gen = load_jsonl(f"{out}/cf_gen.jsonl")
+    if args.variant == "b":
+        items, support = [], {i["pair"]: i for i in gen if i["edit"] == "support" and i["claim_p_sup"] >= 0.8}
+        for i in gen:
+            if i["edit"] == "support" or i["original_states_edited"] >= 0.5:
+                continue
+            if i["edit"] == "fabricate":
+                s = support.get(i["pair"])
+                if i["claim_p_sup"] > 0.2 or s is None:
+                    continue
+                i = {**i, "original": s["edited"], "changed": f"{s['changed']} | {i['changed']}"}
+            items.append(i)
+        report = {"generated": len(gen), "supported_additions_kept": len(support), "pairs_kept": len(items)}
+    else:
+        items = [i for i in gen if i["original_states_edited"] < 0.5]
+        report = {"generated": len(gen), "edit_changed_meaning": len(items)}
     # cue balancing, per split: drop pairs whose edit adds a cue word the original lacks
     balanced = []
     for split in ("train", "val"):
@@ -185,23 +238,28 @@ def build(args):
     train = v4_tr + [{k: v for k, v in e.items() if k != "group"} for e in ex["train"]]
     val = v4_va + [{k: v for k, v in e.items() if k != "group"} for e in ex["val"]]
     rng.shuffle(train)
-    dump_jsonl(train, f"{OUT}/train.jsonl")
-    dump_jsonl(val, f"{OUT}/val.jsonl")
+    dump_jsonl(train, f"{out}/train.jsonl")
+    dump_jsonl(val, f"{out}/val.jsonl")
     report["mix"] = {"train": len(train), "val": len(val), "cf_train_examples": len(ex["train"]),
                      "train_labels": dict(Counter(e["completion"] for e in train))}
-    with open(f"{ROOT}/analysis/v6_cf.json", "w") as f:
+    with open(f"{ROOT}/analysis/{tag}_cf.json", "w") as f:
         json.dump(report, f, indent=2)
-    lines = ["# v6 answer-level counterfactuals: sample", ""]
+    lines = [f"# {tag} answer-level counterfactuals: sample", ""]
     for i in rng.sample(items, min(20, len(items))):
         lines += [f"## edit = {i['edit']}  (`{i['changed']}`)", "", f"- **Question:** {i['q']}",
                   f"- **Original (Not Hallucinated):** {i['original']}", f"- **Edited (Hallucinated):** {i['edited']}", ""]
-    open(f"{ROOT}/analysis/v6_cf_sample.md", "w").write("\n".join(lines))
+    open(f"{ROOT}/analysis/{tag}_cf_sample.md", "w").write("\n".join(lines))
     print(json.dumps(report, indent=2))
+
+
+def out_dir(args):
+    return f"{ROOT}/data_v6b" if args.variant == "b" else f"{ROOT}/data_v6"
 
 
 def main():
     par = argparse.ArgumentParser()
     par.add_argument("mode", choices=["generate", "build"])
+    par.add_argument("--variant", choices=["a", "b"], default="a", help="b = v6b (supported additions as controls)")
     par.add_argument("--n-train", type=int, default=4000)
     par.add_argument("--n-val", type=int, default=300)
     par.add_argument("--batch-size", type=int, default=96)

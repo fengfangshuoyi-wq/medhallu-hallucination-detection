@@ -1,21 +1,28 @@
 """Step 1 (answer-level judgment) variants inside the calibrator, medical data only.
 
 Answer-level scores: output/eval_<name>_on_<tag>.json (margin per test row): base (untuned),
-v1..v4rt (fine-tuned, Weeks 7-8), v6 (answer-level counterfactuals), reasoned (untuned,
+v1..v4rt (fine-tuned, Weeks 7-8), v6 / v6b (answer-level counterfactuals; v6b adds supported
+additions as controls for fabricated ones), reasoned (untuned,
 reason then verdict), zs_* (untuned, four direct chat-format prompts; direct4 = their mean),
+v7 (v4's data fine-tuned in that chat format; v7 = mean over the same four prompts),
 revise (untuned minimal correction of the answer: shares of words replaced / deleted, Yes/No flip).
 Claim features: share of unsupported claims + worst claim (reasoned), as in core3; "[num2]"
 uses the revised numeric reasoning prompt (output/claims/*_num2.jsonl).
 Pre-registered comparisons, fixed before their results existed (2026-10-25): core3, core3 + v4,
 core3 + v6, core3 + reasoned (morning); core3 + direct4, core3 [num2] (10:40); core3 + revise,
-core3 + v4 + revise (10:50). Everything
+core3 + v4 + revise (10:50); core3 + v6b (11:10); core3 + v7 (11:40). Everything
 else is exploratory. Calibrators: logistic regression (as before) and, exploratory, gradient
 boosting (depth 2). 5-fold grouped CV, out-of-fold; paired bootstrap ΔAUC vs core3.
+Also leave-one-dataset-out (LODO): the LR calibrator is fitted on the other two medical sets
+(equal weight per set) and applied to the third without any of its labels -- what deploying on
+the agent looks like before its answers are labelled. Per-set CV alone overstated stacking:
+core3 + all adapters reached 0.949 on PubMedQA in CV but 0.918 (acc 0.72) under LODO.
 -> analysis/step1_eval.json
 """
 import json, os, sys
 import numpy as np
 from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "code"))
@@ -33,12 +40,19 @@ ZS = ["zs_dq", "zs_dqswap", "zs_qd", "zs_unsup"]
 PLAN = [("core3", ["base"], "orig"),
         ("core3 + v4", ["base", "v4"], "orig"), ("core3 + v6", ["base", "v6"], "orig"),
         ("core3 + reasoned", ["base", "reasoned"], "orig"), ("core3 + direct4", ["base", "direct4"], "orig"),
-        ("core3 [num2]", ["base"], "num2"),
+        ("core3 [num2]", ["base"], "num2"), ("core3 + v6b", ["base", "v6b"], "orig"),
+        ("core3 + v7", ["base", "v7"], "orig"),
         ("core3 + revise", ["base", "rev_sub", "rev_del", "rev_flip"], "orig"),
         ("core3 + v4 + revise", ["base", "v4", "rev_sub", "rev_del", "rev_flip"], "orig"),
         # exploratory
         ("direct4 instead of base", ["direct4"], "orig"),
-        ("core3 + v4 + v6", ["base", "v4", "v6"], "orig"), ("core3 + v6 + reasoned", ["base", "v6", "reasoned"], "orig"),
+        ("zero-shot: core3 + direct4 + reasoned", ["base", "direct4", "reasoned"], "orig"),
+        ("zero-shot: core3 + direct4 + reasoned [num2]", ["base", "direct4", "reasoned"], "num2"),
+        ("zero-shot: core3 + direct4 + reasoned + revise", ["base", "direct4", "reasoned", "rev_sub", "rev_del", "rev_flip"], "orig"),
+        ("core3 + v4 + direct4 + reasoned", ["base", "v4", "direct4", "reasoned"], "orig"),
+        ("core3 + v7 + direct4 + reasoned", ["base", "v7", "direct4", "reasoned"], "orig"),
+        ("core3 + v4 + v7", ["base", "v4", "v7"], "orig"),
+        ("core3 + v4 + v6", ["base", "v4", "v6"], "orig"), ("core3 + v4 + v6b", ["base", "v4", "v6b"], "orig"), ("core3 + v6 + reasoned", ["base", "v6", "reasoned"], "orig"),
         ("core3 + v4 + reasoned", ["base", "v4", "reasoned"], "orig"),
         ("core3 + v4 + direct4", ["base", "v4", "direct4"], "orig"), ("core3 + v4 [num2]", ["base", "v4"], "num2"),
         ("core3 + all adapters", ["base"] + ADAPTERS, "orig"),
@@ -65,9 +79,28 @@ def claim_cols(path, types):
     return recs, cols
 
 
+def lodo(data):
+    """data[set] = (scores, claims, y). LR on the other two sets, equal weight per set."""
+    out = {}
+    for label, need, src in PLAN:
+        if not all(all(s in d[0] for s in need) and src in d[1] for d in data.values()):
+            continue
+        X = lambda n: np.column_stack([data[n][0][s] for s in need] + [data[n][1][src]])
+        for test in data:
+            tr = [n for n in data if n != test]
+            Xtr, ytr = np.vstack([X(n) for n in tr]), np.concatenate([data[n][2] for n in tr])
+            w = np.concatenate([np.full(len(data[n][2]), len(ytr) / len(tr) / len(data[n][2])) for n in tr])
+            mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-9
+            clf = LogisticRegression(C=1.0, max_iter=5000).fit((Xtr - mu) / sd, ytr, sample_weight=w)
+            p, y = clf.predict_proba((X(test) - mu) / sd)[:, 1], data[test][2]
+            out.setdefault(test, {})[label] = {"auc": float(roc_auc_score(y, p)), "acc": float(((p >= .5) == y).mean()),
+                                               "ece": float(E.ece(p, y))}
+    return out
+
+
 def main():
     rng = np.random.RandomState(11)
-    res = {}
+    res, data = {}, {}
     for name, tp, tag, suf, types in SETS:
         rows = load_jsonl(f"{ROOT}/{tp}")
         recs, cl = claim_cols(f"{ROOT}/output/claims/full_{tag}{suf}.jsonl", types)
@@ -79,7 +112,7 @@ def main():
         ids = [r["id"] for r in recs]
         y = np.array([r["gold"] == "Hallucinated" for r in recs], float)
         scores = {}
-        for s in ["base"] + ADAPTERS + ["v6", "reasoned"] + ZS:
+        for s in ["base"] + ADAPTERS + ["v6", "v6b", "reasoned"] + ZS:
             p = f"{ROOT}/output/eval_{s}_on_{tag}.json"
             if os.path.exists(p):
                 preds = json.load(open(p))["preds"]
@@ -93,6 +126,12 @@ def main():
                     scores[f"rev_{f}"] = np.array([preds[i][f] for i in ids], float)
         if all(s in scores for s in ZS):
             scores["direct4"] = np.mean([scores[s] for s in ZS], 0)
+        v7 = [f"{ROOT}/output/eval_v7_{z[3:]}_on_{tag}.json" for z in ZS]
+        if all(os.path.exists(p) for p in v7):
+            preds = [json.load(open(p))["preds"] for p in v7]
+            if all(pr[i] is not None for pr in preds for i in ids):
+                scores["v7"] = np.mean([[pr[i]["margin"] for i in ids] for pr in preds], 0)
+        data[name] = (scores, claims, y)
         groups = E.groups_of(rows, ids); folds = E.fold_of(groups)
         r = {"n": int(len(y)), "alone": {s: float(roc_auc_score(y, v)) for s, v in scores.items()}, "lr": {}, "gb": {}}
         base_lr = None
@@ -114,6 +153,12 @@ def main():
             ci = a.get("delta_ci_vs_core3")
             print(f"  {label:<48} LR AUC {a['auc']:.3f} acc {a['acc']:.3f} ECE {a['ece']:.3f}"
                   + (f"  Δ CI [{ci[0]:+.3f}, {ci[1]:+.3f}]" if ci else "") + f" | GB AUC {g['auc']:.3f} acc {g['acc']:.3f}")
+    res["lodo"] = lodo(data)
+    print("\n== leave-one-dataset-out (LR fitted on the other two sets)")
+    for label in [l for l, _, _ in PLAN]:
+        cells = [f"{t} {res['lodo'][t][label]['auc']:.3f}/{res['lodo'][t][label]['acc']:.3f}" for t in res["lodo"] if label in res["lodo"][t]]
+        if cells:
+            print(f"  {label:<48} " + " | ".join(cells))
     json.dump(res, open(f"{ROOT}/analysis/step1_eval.json", "w"), indent=2)
 
 

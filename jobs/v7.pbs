@@ -1,0 +1,22 @@
+#!/bin/bash
+# v7 answer-level judge: v4's data in Qwen3's chat format, single-letter verdict (code/v7_chat_data.py), train, evaluate
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=04:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N v7
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/v7_chat_data.py
+OUT=output/qwen3-8b-lora-v7
+python3 code/train_lora.py --model /scratch/pp62/models/Qwen3-8B --precision bf16 --data-dir /scratch/pp62/yf1199/data_v7 --output $OUT --epochs 1 --batch-size 4 --grad-accum 4 --max-length 2048
+python3 code/zs_round2.py judges ablation --adapter $OUT/final --prefix v7
+echo DONE

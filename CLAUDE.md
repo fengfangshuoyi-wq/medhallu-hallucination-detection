@@ -200,6 +200,15 @@ tmp/               临时文件和缓存
 - **10/25 上午结果**：推理式答案级判断（预先登记）**不显著**：CovidQA core3+reasoned 0.955（Δ [-0.003,+0.009]），PubMedQA 0.940（[-0.002,+0.013]）；单独 0.885 / 0.887（原版 0.865 / 0.919）。探索性：所有已训练答案级 adapter（v1,v2,v3,v3full,v4,v4rt）一起进校准器 → PubMedQA 0.949（vs core3+v4 +0.008 [0.001,0.015]），CovidQA 0.980，MedHallu 0.998。最差说法（max）等额外说法特征、v5full/v5cf/med64 微调核对特征叠加在 core3+v4 上均无增益（说法层已饱和）。
 - **PubMedQA 误差分析**：误报中约一半是作者观点/推测（证据确实没有，按用户定义判幻觉是对的，与 HaluBench 标注冲突）；漏报多为一个关键词被替换（VCAM-1→ICAM-1、left→right、stromal→tumor、multiple→single、dependent→independent、diagnostic→prognostic），核对模型常判"支持"；39% 漏报里有一个说法被核对模型拒绝但被平均稀释。HaluBench PubMedQA 每题只出现一次，无法与原结论配对算标注噪声。
 - 新作业：**zs2 182198373**（`code/zs_round2.py`：4 个直接 chat 格式答案级提示，预先登记 direct4 = 平均；数字推理提示 v2：四舍五入算匹配、证据没给的数字判 C）；**revise 182198717**（`code/revise_check.py`：原版按证据最小修改答案，特征 = 替换词比例 / 删除词比例 / Yes-No 翻转；预先登记 core3+revise、core3+v4+revise）。
+- **10/25 中午结果（详见 `analysis/FINDINGS_STEP1.md`）**：
+  - 新评估协议：除每数据集 5 折 CV 外，加 **留一数据集（LODO）**：校准器只用另两个医学集拟合、不用目标集标签（= 部署到 agent 前的真实情况）。`step1_eval.py` 已输出 LODO。
+  - **direct4**（原版，4 个 chat 格式单字母提示平均，预先登记）显著：MedHallu 0.954 [+0.010,+0.017]、CovidQA 0.964 [+0.005,+0.020]、PubMedQA 0.938 不显著；LODO 三集都不降。单独：CovidQA 0.947 vs 原 0.865。**最便宜的稳健提升。**
+  - reasoned：MedHallu 显著 +0.009，HaluBench 不显著；direct4+reasoned（探索）0.956/0.962/0.941。num2（数字提示 v2）、revise（最小修改检查）无增益（revise 单独很强但与说法核对重叠）。
+  - **v4 / 叠加所有 adapter 在 LODO 下 PubMedQA 变差**（准确率 0.780 / 0.726）→ 每集 CV 高估了叠加。
+  - 标注量（`analysis/label_budget.py`）：目标集 25–100 条标注即可修复校准（core3+v4 PubMedQA 0.780→0.858→0.861）→ **约 100 条 agent 标注答案足够拟合校准器**。
+  - 无标签按目标集标准化：50% 幻觉率时有效，但 10% 幻觉率时误报升到 0.35–0.42 → 不可用（`analysis/lodo_norm.py`）。
+  - v6 数据捷径：fabricate 编辑只看答案即可识别（探针 0.967，多出的一句话）→ **v6b**（182199058）：正确侧也加一句证据支持的话，两侧新增句都用核对模型检查。
+  - **v7**（182202105，`code/v7_chat_data.py`）：v4 数据改成 chat 格式 + 单字母（dqswap 占一半，字母不带标签），评估用同 4 个提示平均；预先登记 core3+v7。
 - 待用户许可：下载更大模型（Qwen3-14B/32B）做核对/答案级判断（已在对话中询问，未答复前不下载）。
 - 注意：pp62 inode 197.5K/202K（10/25），磁盘 467 GB（其他组员增长）。
 

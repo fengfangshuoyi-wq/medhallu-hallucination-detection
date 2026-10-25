@@ -64,7 +64,14 @@ def main():
         qka = [parse(rows[i]["prompt"]) for i in idx]
         prompts = [chat(tok, SYSTEM, USER.format(q=q, k=k, a=a)) for q, k, a in qka]
         budget = max(len(tok(a, add_special_tokens=False)["input_ids"]) for _, _, a in qka)
-        revised = [clean(t) for t in generate(model, tok, prompts, min(512, int(budget * 1.3) + 32), args.batch_size)]
+        # long CovidQA papers: smaller batches (batch 64 ran out of memory on 140 GB)
+        lens = [len(tok(p, add_special_tokens=False)["input_ids"]) for p in prompts]
+        revised = [None] * len(prompts)
+        for lo, hi, bs in ((0, 1500, args.batch_size), (1500, 3000, max(1, args.batch_size // 4)), (3000, 10 ** 9, 4)):
+            part = [j for j, n in enumerate(lens) if lo <= n < hi]
+            if part:
+                for j, t in zip(part, generate(model, tok, [prompts[j] for j in part], min(512, int(budget * 1.3) + 32), bs)):
+                    revised[j] = clean(t)
         preds = [None] * len(rows)
         for i, (q, k, a), r in zip(idx, qka, revised):
             sub, dele, flip = diff(a, r)
