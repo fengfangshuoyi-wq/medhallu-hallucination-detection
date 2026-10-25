@@ -216,7 +216,9 @@ tmp/               临时文件和缓存
   - v7（v4 数据 + chat 格式）无帮助（PubMedQA LODO 0.909/0.692）→ 起作用的是数据不是格式。reasoned 自一致（4 次采样）与贪心相同，4 倍成本，无用。在 v6b 上再加 direct4/reasoned 无增益。
   - **确认集**：`data_halubench/holdout.jsonl`（`code/prepare_halubench_holdout.py`：HaluBench 中未进 test 的 CovidQA 500 + PubMedQA 266，从未分析过）。`analysis/holdout_eval.py` 已在出分前提交（52c4be7，14:03）预先登记：core3 / +v4 / +v6 / +v6b（主）/ zero-shot；transfer（用三个现有测试集拟合校准器）+ in-set CV。作业 **holdout 182207524**。
 - **确认集结果（15:30，预先登记，`analysis/holdout_eval.json`）**：校准器用三个现有测试集拟合、不用确认集标签。CovidQA：core3 0.938/0.852，+v4 0.977/0.918，+v6 0.983/0.932，**+v6b 0.982/0.930**；PubMedQA：core3 0.929/0.838，+v4 0.945/0.853，+v6 0.980/0.921，**+v6b 0.985/0.940**（vs v4 [+0.022,+0.060]）。→ **core3 + v6b 确认为最好配置**。注意：校准器训练集含同来源（CovidQA/PubMedQA test），检验的是同来源新问题。
-- **v8**（182209439，`--variant c`：+swap 编辑、结果句式的添加句、addition 线索平衡、1.5 倍数据；按 HaluBench test 错误设计，确认集上与 v6b 对比已预先登记 c9028a8）运行中。
+- **v8 结果（17:50）**：`--variant c`（+swap 编辑、结果句式添加句、addition 线索平衡，2756 训练对），数据更干净（只看答案探针 0.660，v6b 0.736）。确认集 CovidQA 0.981/0.934、PubMedQA 0.986/0.947，**与 v6b 无差异**（Δ [−0.004,+0.002] / [−0.005,+0.008]）；LODO 0.992/0.985/0.968。更少依赖答案文字（MedHallu 去证据准确率 0.797 vs v6b 0.843）→ **推荐 v8 作默认答案级判断**（或 v6b，精度相同）。
+- **有了 v6b/v8 后说法步骤对检测几乎无增益**（`analysis/claims_value.py`）：只用 adapter + 校准器 ≈ 完整流程；说法步骤保留用于解释/引用。
+- 今日 SU：约 1.9 KSU（v6 220, v6b 241, v7 168, v8 299, rjudge 54, rjsc 184, holdout 101, zs2/revise/behav 等）。
 - 待用户许可：下载更大模型（Qwen3-14B/32B）做核对/答案级判断（已在对话中询问，未答复前不下载）。
 - 注意：pp62 inode 197.5K/202K（10/25），磁盘 467 GB（其他组员增长）。
 

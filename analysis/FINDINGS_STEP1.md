@@ -43,8 +43,10 @@ Code: `analysis/step1_eval.py` (all comparisons, → `step1_eval.json`), `analys
 | **+ v6b** (v6 + supported additions; pre-reg.) | 0.994 / 0.965 * | 0.980 / 0.926 | **0.965 / 0.918** | 0.992 / 0.937 * | 0.980 / 0.924 | **0.967 / 0.918** |
 | Δ CI | | [+0.017, +0.040] | [+0.018, +0.044] | | | |
 | + v6 + v6b (expl.) | 0.995 / 0.971 * | 0.984 / 0.938 | 0.967 / 0.918 | 0.993 / 0.940 * | 0.982 / 0.926 | 0.964 / 0.918 |
+| + v8 (v6b + swap edits, style-matched additions; pre-reg.) † | 0.994 / 0.965 * | 0.984 / 0.936 | 0.966 / 0.918 | 0.992 / 0.940 * | 0.985 / 0.922 | 0.968 / 0.922 |
 
-\* in-distribution (v4, v6, v6b, v7 and the other adapters were trained on MedHallu training data).
+\* in-distribution (v4, v6, v6b, v7, v8 and the other adapters were trained on MedHallu training data).
+† v8 was designed from the HaluBench test errors, so its HaluBench test numbers are optimistic; the holdout is its check.
 Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
 
 ## Findings
@@ -80,6 +82,14 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
      PubMedQA: v6b vs v4 ΔAUC [+0.022, +0.060], vs core3 [+0.034, +0.082]; false alarms 4%,
      recall 92%. CovidQA: v6b vs v4 [+0.000, +0.010], vs core3 [+0.029, +0.060]. v6b alone:
      PubMedQA 0.986 (v4 0.909, untuned 0.903), CovidQA 0.978. In-set CV gives the same order.
+   - **v8** (pre-registered vs v6b on the holdout, commit c9028a8): v6b's design + "swap" edits
+     (one term replaced by a related one, 578 pairs), fabricated and supported additions both
+     written as result sentences, an "addition" cue balanced, 2,756 training pairs (v6b 2,151).
+     Cleaner data: answer-only probe 0.660 overall (v6b 0.736), fabricate 0.828 (0.921), swap
+     0.534. Holdout: CovidQA 0.981 / 0.934, PubMedQA 0.986 / 0.947; vs v6b ΔAUC [−0.004, +0.002]
+     and [−0.005, +0.008] → **no difference**. It leans less on the answer text (MedHallu
+     answer-only accuracy 0.797 vs v6b 0.843; HaluBench PubMedQA without evidence AUC 0.369,
+     with another question's evidence 0.497, flags 98%). RAGTruth (reference) 0.932.
 1. **Prompt format of the untuned judge matters most among zero-shot changes.** The untuned
    step-1 score read the fine-tuning prompt format. Four chat-format single-letter prompts with
    the definition stated (evidence first; letters swapped; question first; "does it state
@@ -154,8 +164,9 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
    long multi-claim agent answers the claim steps may matter more (needs the agent's labels).
 
 ## Recommendation so far
-- Step 1 = v6b: best on all three medical sets under every protocol and on the untouched
-  holdout. For detection alone v6b + a calibrator is enough; keep the claim steps for
+- Step 1 = v6b or v8 (equal accuracy; v8 relies less on the answer text, so it is the safer
+  default): best on all three medical sets under every protocol and on the untouched holdout.
+  For detection alone the adapter + a calibrator is enough; keep the claim steps for
   explanations / citations.
 - Without fine-tuning: direct4 (4 chat-format prompts), optionally the reasoned judge.
 - Label ~100 agent answers before deploying the calibrator (calibration shifts between sources).

@@ -1,0 +1,40 @@
+{
+  "generated": 7213,
+  "supported_additions_kept": 1766,
+  "pairs_kept": 3922,
+  "train_cue_balancing_dropped": 904,
+  "val_cue_balancing_dropped": 72,
+  "pairs": {
+    "train": 2756,
+    "val": 190
+  },
+  "edits": {
+    "fabricate": 674,
+    "population": 519,
+    "direction": 440,
+    "swap": 578,
+    "strength": 168,
+    "negation": 468,
+    "number": 99
+  },
+  "answer_only_probe_auc": 0.6595277805279312,
+  "answer_only_probe_auc_by_edit": {
+    "cf_direction": 0.5495050079837422,
+    "cf_fabricate": 0.8279501059425141,
+    "cf_negation": 0.6476967465923787,
+    "cf_number": 0.5594734935394277,
+    "cf_population": 0.6682159197289136,
+    "cf_strength": 0.6722265625,
+    "cf_swap": 0.5339224484397098
+  },
+  "length_auc": 0.4865390013292019,
+  "mix": {
+    "train": 27713,
+    "val": 2321,
+    "cf_train_examples": 5512,
+    "train_labels": {
+      "Not Hallucinated": 14642,
+      "Hallucinated": 13071
+    }
+  }
+}
