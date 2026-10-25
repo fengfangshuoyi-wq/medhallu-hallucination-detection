@@ -9,7 +9,7 @@ Written and committed BEFORE the holdout scores existed (2026-10-25 ~14:15). Con
   core3 + v6b           v6 with supported additions as controls   <- primary
   zero-shot             core3 + direct4 + reasoned (no fine-tuning)
 Primary comparisons: core3 + v6b vs core3 + v4 and vs core3, on holdout PubMedQA and CovidQA.
-Added 14:35, still before any holdout score existed: core3 + v8 (v6b + swap edits and
+Added 14:17 (commit c9028a8), still before any holdout score existed: core3 + v8 (v6b + swap edits and
 style-matched additions, designed from the HaluBench TEST errors; job v8), compared with
 core3 + v6b. Reported only if its scores exist.
 
