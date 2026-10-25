@@ -253,7 +253,7 @@ tmp/               临时文件和缓存
 
 ## 9. 其他产出与位置
 
-- **代码评审（Sprint 3 复盘，组长 Todd = Daqi Yang，GitHub ToddYang0614）**：评审流程为 Todd 代建分支、先在分支审改评分，Todd 建 PR，懿清同学最终批准。2026-10-25 已邀请 ToddYang0614 为本仓库协作者（个人仓库 = 整库读写，待接受）。评审包 （三元组对比 + 知识图谱代码、作业、结果、README；不含模型/数据）在本地会话文件夹，Gadi 上 。
+- **代码评审（Sprint 3 复盘，组长 Todd = Daqi Yang，GitHub ToddYang0614）**：评审流程为 Todd 代建分支、先在分支审改评分，Todd 建 PR，懿清同学最终批准。2026-10-25 已邀请 ToddYang0614 为本仓库协作者（个人仓库 = 整库读写，待接受）。评审包 `review_triples_kg.zip`（三元组对比 + 知识图谱代码、作业、结果、README；不含模型/数据）在本地会话文件夹，Gadi 上 `tmp/review_triples_kg/`。
 
 - **PPT**：`Week8-YiyanFang.pptx`、`Week9-YiyanFang.pptx`（8 页，含 CovidQA 解释页和精确率页）只保存在本地会话文件夹里，**删除会话会一起删除**，建议用户另存；尚未上传到 Gadi / GitHub。
 - 报告：`analysis/FINDINGS.md`（Week 7–8）、`analysis/FINDINGS_WEEK9.md`（含 2026-10-07 附录：准确率、医学证据、CovidQA）、`analysis/GADI_USAGE.md`（资源预估）。
