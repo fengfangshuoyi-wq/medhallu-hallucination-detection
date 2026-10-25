@@ -247,10 +247,13 @@ tmp/               临时文件和缓存
 - 已有任务：MED-40（W7, 504）、MED-41（480）、MED-42（576）、MED-43（648）、MED-44（200）、MED-45（W9 设计+试跑, 360）、MED-64（5 折核对模型, 576）、MED-65（最终评测与接口, 441）、MED-66（迭代1, 280）、MED-67（迭代2 数字, 288）、MED-68（迭代3 聚焦, 196）。均为"已完成"，Sprint 2。
 - **2026-10-21 更新（用户：上周 10/13–10/16 是 Week 10）**：MED-78/79/80 标题改为 "Week 10:"；MED-79 LIME 已完成（210 = 5×6×7，5h，阴性结果）；MED-80 v5 已完成（720 = 10×9×8，12h）；新建 **MED-94** 三元组抽取对比（343 = 7×7×7，7h）、**MED-95** 知识图谱（448 = 8×8×7，8h），均为已完成、Sprint 3。注意：MED-78/79/80 已被 DAQI YANG 于 10/14 19:28 从 Sprint 3 挪到 Sprint 2，未改回（等用户与 DAQI 确认）。
 - 2026-10-14 新建（标题都写 "Week 9:"，用户要求；Sprint 3 = sprint id 1，Sprint 2 = id 2）：MED-78 SHAP（已完成，336，7h）、MED-79 LIME（待办，Planned 240，预估 5h）、MED-80 v5（待办，Planned 720，预估 12h）。LIME / v5 完成后改为 Result + Contribution（Retrospective）并记录工时。
+- **2026-10-25 新建（Week 11，Sprint 3，已完成，挂 MED-8，High）**：**MED-97** Step-1 零样本变体与迁移评估（560 = 10×7×8，11h）；**MED-98** Step-1 答案级反事实微调 v6/v6b/v8 + 确认集（810 = 10×9×9，13h）。Sprint 3 截止 2026-10-28。
 - 写 Jira 的方式：在内置浏览器登录后用 REST API（/rest/api/3/issue，描述用 ADF：加粗段落标题 + 项目符号列表，仿 MED-65）；待办卡仿 MED-72 / MED-27 写 "Week N plan" + "Planned Contribution"，Basis 用 Prospective estimate。
 - 已知 Jira 文本问题：MED-43/MED-45 曾写 "FinanceBench near chance"（实际 0.69–0.70），用户尚未决定是否修正。
 
 ## 9. 其他产出与位置
+
+- **代码评审（Sprint 3 复盘，组长 Todd = Daqi Yang，GitHub ToddYang0614）**：评审流程为 Todd 代建分支、先在分支审改评分，Todd 建 PR，懿清同学最终批准。2026-10-25 已邀请 ToddYang0614 为本仓库协作者（个人仓库 = 整库读写，待接受）。评审包 （三元组对比 + 知识图谱代码、作业、结果、README；不含模型/数据）在本地会话文件夹，Gadi 上 。
 
 - **PPT**：`Week8-YiyanFang.pptx`、`Week9-YiyanFang.pptx`（8 页，含 CovidQA 解释页和精确率页）只保存在本地会话文件夹里，**删除会话会一起删除**，建议用户另存；尚未上传到 Gadi / GitHub。
 - 报告：`analysis/FINDINGS.md`（Week 7–8）、`analysis/FINDINGS_WEEK9.md`（含 2026-10-07 附录：准确率、医学证据、CovidQA）、`analysis/GADI_USAGE.md`（资源预估）。
