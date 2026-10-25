@@ -144,7 +144,18 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
    "vs", p-values). Only a partial fix; a style-matched version would need fabricated
    additions written as result sentences plus cue balancing on the added sentence.
 
+9. **Given v6b, the claim steps add almost nothing to detection** (`analysis/claims_value.py`,
+   exploratory): v6b alone with a one-feature calibrator — LODO MedHallu 0.994 / 0.953, CovidQA
+   0.977 / 0.930, PubMedQA 0.965 / 0.916; holdout CovidQA 0.978 / 0.940, PubMedQA 0.986 / 0.936 —
+   vs core3 + v6b LODO 0.992 / 0.980 / 0.967, holdout 0.982 / 0.930 and 0.985 / 0.940. The
+   claim steps (extraction generation, one verification pass per claim, numeric reasoning) are
+   the expensive part and still give the explanation (which claim, which evidence), but on
+   these benchmarks not accuracy. Benchmark answers are short and close to the evidence; on
+   long multi-claim agent answers the claim steps may matter more (needs the agent's labels).
+
 ## Recommendation so far
-- Step 1 = v6b (or v6) inside core3: best on all three medical sets under both protocols.
+- Step 1 = v6b: best on all three medical sets under every protocol and on the untouched
+  holdout. For detection alone v6b + a calibrator is enough; keep the claim steps for
+  explanations / citations.
 - Without fine-tuning: direct4 (4 chat-format prompts), optionally the reasoned judge.
 - Label ~100 agent answers before deploying the calibrator (calibration shifts between sources).
