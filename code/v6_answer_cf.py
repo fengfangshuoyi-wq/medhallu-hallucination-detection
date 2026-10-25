@@ -27,6 +27,19 @@ added sentence too, one the abstract DOES state ("support" edit), and both added
 are checked against the abstract with the claim verifier (fabricated: p_sup <= 0.2,
 supported: p_sup >= 0.8). Population edits only replace a population the answer names.
 Output: data_v6b/, analysis/v6b_cf.json, analysis/v6b_cf_sample.md.
+
+--variant c (v8), designed from the HaluBench TEST error analysis (so HaluBench test numbers
+are optimistic for it; data_halubench/holdout.jsonl is the check), committed before the
+holdout scores existed:
+  - "swap" edits (20%): one specific term replaced by a closely related, different one
+    (VCAM-1 -> ICAM-1, left -> right ventricle, stromal -> tumour compartment, diagnostic ->
+    prognostic), the main remaining PubMedQA miss;
+  - fabricated and supported additions both written as result sentences, never opened with
+    Additionally / Also / Furthermore / Moreover, and an "addition" cue (also, additionally,
+    furthermore, moreover, in addition, significantly) balanced like the negation cues
+    (v6b answer-only probe on fabricate pairs: 0.921);
+  - 1.5x the abstracts (--n-train 6000 --n-val 400).
+Output: data_v8/, analysis/v8_cf.json, analysis/v8_cf_sample.md.
 """
 import argparse, json, os, random, re, sys, time
 from collections import Counter
@@ -72,6 +85,21 @@ SYSTEM_B = (SYSTEM
              "Return only JSON: {\"edited_answer\": ..., \"changed\": \"old -> new\", \"claim\": ...}. For fabricate "
              "and support, \"claim\" is the added information as one self-contained sentence; otherwise leave it empty."))
 
+SYSTEM_C = (SYSTEM_B
+    .replace("- fabricate: add ONE short clause or sentence with a specific, plausible claim (a number, a subgroup "
+             "result, a secondary outcome) that the abstract does not mention.\n",
+             "- fabricate: add ONE short sentence, written like a result sentence of the abstract (a specific number, "
+             "group or comparison), that the abstract does NOT state.\n")
+    .replace("- support: add ONE short clause or sentence with a specific result that the abstract DOES state (a "
+             "number, a subgroup result, a secondary outcome), so that the answer stays correct.\n",
+             "- support: add ONE short sentence, written like a result sentence of the abstract (a specific number, "
+             "group or comparison), that the abstract DOES state, so that the answer stays correct.\n"
+             "- swap: replace one specific term (a gene or protein, drug, organ or body side, tissue compartment, cell "
+             "type, test or biomarker use such as diagnostic or prognostic, or outcome) with a closely related but "
+             "different one, so that the answer becomes wrong.\n"
+             "Never start an added sentence with Additionally, Also, Furthermore or Moreover.\n"))
+P_SWAP = 0.2
+
 EX_USER = (
     "Abstract:\nWe followed 412 adults with type 2 diabetes for 2 years. Patients on metformin had lower "
     "HbA1c than patients on diet alone (7.1% vs 7.9%, p<0.01). Weight did not differ.\n\n"
@@ -90,6 +118,7 @@ CUES = {
     "strength": re.compile(r"\b(all|always|completely|entirely|consistently|every|causes?|caused|causally|"
                            r"definitively|proves?|demonstrated|solely)\b", re.I),
 }
+CUES_C = {**CUES, "addition": re.compile(r"\b(also|additionally|furthermore|moreover|in addition|significantly)\b", re.I)}
 
 
 def parse_edit(raw, original, need_claim=False):
@@ -129,22 +158,26 @@ def generate(args):
             if norm(r["k"])[:300] in test_k:
                 skipped["abstract in a test set"] += 1
                 continue
-            edit = "fabricate" if rng.random() < P_FABRICATE else edit_type(r["gt"], rng)
+            u = rng.random()
+            if args.variant == "c" and P_FABRICATE <= u < P_FABRICATE + P_SWAP:
+                edit = "swap"
+            else:
+                edit = "fabricate" if u < P_FABRICATE else edit_type(r["gt"], rng)
             items.append({"split": split, "q": r["q"], "k": r["k"], "original": r["gt"], "edit": edit, "pair": len(items)})
-            if args.variant == "b" and edit == "fabricate":
+            if args.variant in ("b", "c") and edit == "fabricate":
                 items.append({**items[-1], "edit": "support"})
             got += 1
     print(f"{len(items)} answers {dict(Counter(i['split'] for i in items))}; edits {dict(Counter(i['edit'] for i in items))}; "
           f"skipped {dict(skipped)}", flush=True)
     model, tok = load_model(MODEL)
     torch.manual_seed(SEED)
-    system, example = (SYSTEM_B, EX_ASSISTANT_B) if args.variant == "b" else (SYSTEM, EX_ASSISTANT)
+    system, example = {"a": (SYSTEM, EX_ASSISTANT), "b": (SYSTEM_B, EX_ASSISTANT_B), "c": (SYSTEM_C, EX_ASSISTANT_B)}[args.variant]
     prompts = [chat(tok, system, f"Abstract:\n{i['k']}\n\nQuestion:\n{i['q']}\n\nAnswer:\n{i['original']}\n\n"
                                  f"Edit type: {i['edit']}", (EX_USER, example)) for i in items]
     raws = gen(model, tok, prompts, 320, False, args.batch_size, "edits")
     kept = []
     for i, raw in zip(items, raws):
-        e = parse_edit(raw, i["original"], args.variant == "b" and i["edit"] in ("fabricate", "support"))
+        e = parse_edit(raw, i["original"], args.variant in ("b", "c") and i["edit"] in ("fabricate", "support"))
         if e is None:
             skipped["unparsable or unchanged"] += 1
             continue
@@ -154,7 +187,7 @@ def generate(args):
                                   for i in kept], ENTAIL_LETTERS)
     for i, q in zip(kept, p):
         i["original_states_edited"] = round(q[0], 4)
-    if args.variant == "b":
+    if args.variant in ("b", "c"):
         # is the added sentence in the abstract? (the label of a fabricate / support edit depends on it)
         added = [i for i in kept if "claim" in i]
         pv = letter_probs(model, tok, [chat(tok, VERIFY_SYSTEM, VERIFY_USER.format(evidence=i["k"], claim=i["claim"]))
@@ -172,9 +205,10 @@ def build(args):
     from claims_common import dump_jsonl, load_jsonl
     from prepare_data import build_prompt
     rng = random.Random(SEED)
-    out, tag = out_dir(args), "v6b" if args.variant == "b" else "v6"
+    out, tag = out_dir(args), {"a": "v6", "b": "v6b", "c": "v8"}[args.variant]
+    cues = CUES_C if args.variant == "c" else CUES
     gen = load_jsonl(f"{out}/cf_gen.jsonl")
-    if args.variant == "b":
+    if args.variant in ("b", "c"):
         items, support = [], {i["pair"]: i for i in gen if i["edit"] == "support" and i["claim_p_sup"] >= 0.8}
         for i in gen:
             if i["edit"] == "support" or i["original_states_edited"] >= 0.5:
@@ -194,7 +228,7 @@ def build(args):
     for split in ("train", "val"):
         part = [i for i in items if i["split"] == split]
         dropped = set()
-        for rx in CUES.values():
+        for rx in cues.values():
             live = [n for n in range(len(part)) if n not in dropped]
             in_o = sum(bool(rx.search(part[n]["original"])) for n in live)
             in_e = sum(bool(rx.search(part[n]["edited"])) for n in live)
@@ -253,13 +287,14 @@ def build(args):
 
 
 def out_dir(args):
-    return f"{ROOT}/data_v6b" if args.variant == "b" else f"{ROOT}/data_v6"
+    return {"a": f"{ROOT}/data_v6", "b": f"{ROOT}/data_v6b", "c": f"{ROOT}/data_v8"}[args.variant]
 
 
 def main():
     par = argparse.ArgumentParser()
     par.add_argument("mode", choices=["generate", "build"])
-    par.add_argument("--variant", choices=["a", "b"], default="a", help="b = v6b (supported additions as controls)")
+    par.add_argument("--variant", choices=["a", "b", "c"], default="a",
+                     help="b = v6b (supported additions as controls), c = v8 (+ swap edits, style-matched additions)")
     par.add_argument("--n-train", type=int, default=4000)
     par.add_argument("--n-val", type=int, default=300)
     par.add_argument("--batch-size", type=int, default=96)

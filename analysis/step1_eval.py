@@ -55,7 +55,7 @@ PLAN = [("core3", ["base"], "orig"),
         ("core3 + v7 + direct4 + reasoned", ["base", "v7", "direct4", "reasoned"], "orig"),
         ("core3 + v4 + v7", ["base", "v4", "v7"], "orig"),
         ("core3 + v4 + v6", ["base", "v4", "v6"], "orig"), ("core3 + v4 + v6b", ["base", "v4", "v6b"], "orig"),
-        ("core3 + v6 + v6b", ["base", "v6", "v6b"], "orig"), ("core3 + v6b + direct4", ["base", "v6b", "direct4"], "orig"),
+        ("core3 + v6 + v6b", ["base", "v6", "v6b"], "orig"), ("core3 + v8", ["base", "v8"], "orig"), ("core3 + v6b + direct4", ["base", "v6b", "direct4"], "orig"),
         ("core3 + v6b + direct4 + reasoned", ["base", "v6b", "direct4", "reasoned"], "orig"), ("core3 + v6 + reasoned", ["base", "v6", "reasoned"], "orig"),
         ("core3 + v4 + reasoned", ["base", "v4", "reasoned"], "orig"),
         ("core3 + v4 + direct4", ["base", "v4", "direct4"], "orig"), ("core3 + v4 [num2]", ["base", "v4"], "num2"),
@@ -116,7 +116,7 @@ def main():
         ids = [r["id"] for r in recs]
         y = np.array([r["gold"] == "Hallucinated" for r in recs], float)
         scores = {}
-        for s in ["base"] + ADAPTERS + ["v6", "v6b", "reasoned", "reasonedsc"] + ZS:
+        for s in ["base"] + ADAPTERS + ["v6", "v6b", "v8", "reasoned", "reasonedsc"] + ZS:
             p = f"{ROOT}/output/eval_{s}_on_{tag}.json"
             if os.path.exists(p):
                 preds = json.load(open(p))["preds"]
