@@ -10,7 +10,8 @@ Claim features: share of unsupported claims + worst claim (reasoned), as in core
 uses the revised numeric reasoning prompt (output/claims/*_num2.jsonl).
 Pre-registered comparisons, fixed before their results existed (2026-10-25): core3, core3 + v4,
 core3 + v6, core3 + reasoned (morning); core3 + direct4, core3 [num2] (10:40); core3 + revise,
-core3 + v4 + revise (10:50); core3 + v6b (11:10); core3 + v7 (11:40). Everything
+core3 + v4 + revise (10:50); core3 + v6b (11:10); core3 + v7 (11:40); core3 + reasonedsc
+(11:50; reasoned judge, 4 sampled reasonings). Everything
 else is exploratory. Calibrators: logistic regression (as before) and, exploratory, gradient
 boosting (depth 2). 5-fold grouped CV, out-of-fold; paired bootstrap ΔAUC vs core3.
 Also leave-one-dataset-out (LODO): the LR calibrator is fitted on the other two medical sets
@@ -41,18 +42,21 @@ PLAN = [("core3", ["base"], "orig"),
         ("core3 + v4", ["base", "v4"], "orig"), ("core3 + v6", ["base", "v6"], "orig"),
         ("core3 + reasoned", ["base", "reasoned"], "orig"), ("core3 + direct4", ["base", "direct4"], "orig"),
         ("core3 [num2]", ["base"], "num2"), ("core3 + v6b", ["base", "v6b"], "orig"),
-        ("core3 + v7", ["base", "v7"], "orig"),
+        ("core3 + v7", ["base", "v7"], "orig"), ("core3 + reasonedsc", ["base", "reasonedsc"], "orig"),
         ("core3 + revise", ["base", "rev_sub", "rev_del", "rev_flip"], "orig"),
         ("core3 + v4 + revise", ["base", "v4", "rev_sub", "rev_del", "rev_flip"], "orig"),
         # exploratory
         ("direct4 instead of base", ["direct4"], "orig"),
         ("zero-shot: core3 + direct4 + reasoned", ["base", "direct4", "reasoned"], "orig"),
         ("zero-shot: core3 + direct4 + reasoned [num2]", ["base", "direct4", "reasoned"], "num2"),
+        ("zero-shot: core3 + direct4 + reasonedsc", ["base", "direct4", "reasonedsc"], "orig"),
         ("zero-shot: core3 + direct4 + reasoned + revise", ["base", "direct4", "reasoned", "rev_sub", "rev_del", "rev_flip"], "orig"),
         ("core3 + v4 + direct4 + reasoned", ["base", "v4", "direct4", "reasoned"], "orig"),
         ("core3 + v7 + direct4 + reasoned", ["base", "v7", "direct4", "reasoned"], "orig"),
         ("core3 + v4 + v7", ["base", "v4", "v7"], "orig"),
-        ("core3 + v4 + v6", ["base", "v4", "v6"], "orig"), ("core3 + v4 + v6b", ["base", "v4", "v6b"], "orig"), ("core3 + v6 + reasoned", ["base", "v6", "reasoned"], "orig"),
+        ("core3 + v4 + v6", ["base", "v4", "v6"], "orig"), ("core3 + v4 + v6b", ["base", "v4", "v6b"], "orig"),
+        ("core3 + v6 + v6b", ["base", "v6", "v6b"], "orig"), ("core3 + v6b + direct4", ["base", "v6b", "direct4"], "orig"),
+        ("core3 + v6b + direct4 + reasoned", ["base", "v6b", "direct4", "reasoned"], "orig"), ("core3 + v6 + reasoned", ["base", "v6", "reasoned"], "orig"),
         ("core3 + v4 + reasoned", ["base", "v4", "reasoned"], "orig"),
         ("core3 + v4 + direct4", ["base", "v4", "direct4"], "orig"), ("core3 + v4 [num2]", ["base", "v4"], "num2"),
         ("core3 + all adapters", ["base"] + ADAPTERS, "orig"),
@@ -112,7 +116,7 @@ def main():
         ids = [r["id"] for r in recs]
         y = np.array([r["gold"] == "Hallucinated" for r in recs], float)
         scores = {}
-        for s in ["base"] + ADAPTERS + ["v6", "v6b", "reasoned"] + ZS:
+        for s in ["base"] + ADAPTERS + ["v6", "v6b", "reasoned", "reasonedsc"] + ZS:
             p = f"{ROOT}/output/eval_{s}_on_{tag}.json"
             if os.path.exists(p):
                 preds = json.load(open(p))["preds"]

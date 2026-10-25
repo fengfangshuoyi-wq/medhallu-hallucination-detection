@@ -28,7 +28,9 @@ from claims_run import generate
 from paths import MODEL, ROOT
 
 SETS = (("test_v3", "data_v3/test_v3.jsonl", "", None),
-        ("halubench", "data_halubench/test.jsonl", "_focus", ("covidQA", "pubmedQA")))
+        ("halubench", "data_halubench/test.jsonl", "_focus", ("covidQA", "pubmedQA")),
+        ("holdout", "data_halubench/holdout.jsonl", "_focus", ("covidQA", "pubmedQA")))
+DEFAULT_SETS = ("test_v3", "halubench")
 
 J_SYSTEM = "You check whether an answer to a medical question is faithful to the evidence. Reply with a single letter."
 DEF = ("It is hallucinated if it states anything that the evidence contradicts or does not mention, "
@@ -59,8 +61,8 @@ NUMERIC2_USER = (
 )
 
 
-def run_judges(model, tok, prefix="zs"):
-    for tag, path, _, types in SETS:
+def run_judges(model, tok, prefix="zs", sets=DEFAULT_SETS):
+    for tag, path, _, types in [x for x in SETS if x[0] in sets]:
         rows = load_jsonl(f"{ROOT}/{path}")
         idx = [i for i, r in enumerate(rows) if not types or r.get("type") in types]
         qka = [parse(rows[i]["prompt"]) for i in idx]
@@ -76,8 +78,8 @@ def run_judges(model, tok, prefix="zs"):
             print(f"saved {out}: {len(idx)} answers, {time.time() - t0:.0f}s", flush=True)
 
 
-def run_numeric2(model, tok, batch_size):
-    for tag, path, suf, types in SETS:
+def run_numeric2(model, tok, batch_size, sets=DEFAULT_SETS):
+    for tag, path, suf, types in [x for x in SETS if x[0] in sets]:
         t0 = time.time()
         rows = load_jsonl(f"{ROOT}/{path}")
         recs = load_jsonl(f"{ROOT}/output/claims/full_{tag}{suf}.jsonl")
@@ -128,14 +130,15 @@ def main():
     par.add_argument("--batch-size", type=int, default=48)
     par.add_argument("--adapter", default=None, help="LoRA adapter to score (default: untuned model)")
     par.add_argument("--prefix", default="zs", help="output name prefix for judges / ablation")
+    par.add_argument("--sets", nargs="+", default=list(DEFAULT_SETS), choices=[x[0] for x in SETS])
     args = par.parse_args()
     model, tok = load_model(MODEL, args.adapter)
     if "judges" in args.modes:
-        run_judges(model, tok, args.prefix)
+        run_judges(model, tok, args.prefix, args.sets)
     if "ablation" in args.modes:
         run_ablation(model, tok, args.prefix)
     if "numeric2" in args.modes:
-        run_numeric2(model, tok, args.batch_size)
+        run_numeric2(model, tok, args.batch_size, args.sets)
 
 
 if __name__ == "__main__":

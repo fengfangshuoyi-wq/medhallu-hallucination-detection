@@ -95,7 +95,12 @@ Pending: v6, v6b, v7 (jobs 182198133, 182199058, 182202105).
    probe AUC 0.967 on fabricate pairs: the hallucinated version is the one with an extra
    sentence, often "Additionally, ..."; other edits 0.53-0.68). v6b adds supported additions
    as the correct side of each fabricate pair (both sides then carry an extra sentence) and
-   checks both added sentences against the abstract with the claim verifier.
+   checks both added sentences against the abstract with the claim verifier. v6b data check:
+   the length cue is gone (length AUC 0.597 -> 0.486) but the wording still differs (answer-only
+   probe 0.921 on fabricate pairs): fabricated additions use "also / additionally /
+   significantly / reduces risk" and round numbers, supported ones result wording ("were",
+   "vs", p-values). Only a partial fix; a style-matched version would need fabricated
+   additions written as result sentences plus cue balancing on the added sentence.
 
 ## Recommendation so far
 - Cheapest robust gain: replace / complement the untuned step-1 score with direct4 (zero-shot,

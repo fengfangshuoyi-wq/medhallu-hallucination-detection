@@ -1,0 +1,21 @@
+#!/bin/bash
+# Behaviour tests as AUC on HaluBench CovidQA / PubMedQA: untuned, v4, v6 (code/behaviour_auc.py)
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=64GB
+#PBS -l walltime=01:45:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N behav
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+python3 code/behaviour_auc.py --adapter output/qwen3-8b-lora-v6/final --name v6
+python3 code/behaviour_auc.py --adapter output/qwen3-8b-lora-v4/final --name v4
+python3 code/behaviour_auc.py --name base
+if [ -f output/qwen3-8b-lora-v6b/final/adapter_config.json ]; then python3 code/behaviour_auc.py --adapter output/qwen3-8b-lora-v6b/final --name v6b; fi
+echo DONE

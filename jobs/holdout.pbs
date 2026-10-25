@@ -1,0 +1,27 @@
+#!/bin/bash
+# Confirmation run on the untouched HaluBench holdout (CovidQA 500, PubMedQA 266): all scores the
+# pre-registered configurations need (analysis/holdout_eval.py)
+#PBS -P pp62
+#PBS -q gpuhopper
+#PBS -l ncpus=12
+#PBS -l ngpus=1
+#PBS -l mem=96GB
+#PBS -l walltime=03:00:00
+#PBS -l storage=scratch/pp62
+#PBS -l wd
+#PBS -N holdout
+set -e
+module load python3/3.11.7
+source /scratch/pp62/envs/medical-ai-py311/bin/activate
+export HF_HOME=/scratch/pp62/yf1199/hf_cache HF_HUB_OFFLINE=1
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export MPLCONFIGDIR=$PWD/tmp/mplconfig XDG_CACHE_HOME=$PWD/tmp/xdg_cache NUMBA_CACHE_DIR=$PWD/tmp/xdg_cache/numba
+T=data_halubench/holdout.jsonl
+python3 code/evaluate.py --precision bf16 --base-only --test $T --out output/eval_base_on_holdout.json
+for v in v4 v6 v6b; do
+  python3 code/evaluate.py --precision bf16 --adapter output/qwen3-8b-lora-$v/final --test $T --out output/eval_${v}_on_holdout.json
+done
+python3 code/zs_round2.py judges --sets holdout
+python3 code/reasoned_judge.py --test $T --out output/eval_reasoned_on_holdout.json
+python3 code/claims_run.py --test $T --numeric-reasoning --focus --out output/claims/full_holdout_focus.jsonl
+echo DONE
