@@ -209,6 +209,12 @@ tmp/               临时文件和缓存
   - 无标签按目标集标准化：50% 幻觉率时有效，但 10% 幻觉率时误报升到 0.35–0.42 → 不可用（`analysis/lodo_norm.py`）。
   - v6 数据捷径：fabricate 编辑只看答案即可识别（探针 0.967，多出的一句话）→ **v6b**（182199058）：正确侧也加一句证据支持的话，两侧新增句都用核对模型检查。
   - **v7**（182202105，`code/v7_chat_data.py`）：v4 数据改成 chat 格式 + 单字母（dqswap 占一半，字母不带标签），评估用同 4 个提示平均；预先登记 core3+v7。
+- **10/25 下午结果（新最好 = core3 + v6b / v6）**：
+  - **v6**（答案级反事实，预先登记）：CovidQA 0.983 [+0.020,+0.045]，**PubMedQA 0.963/0.906 [+0.017,+0.040]**；LODO PubMedQA 0.963/0.908（v4 0.928/0.780）。单独 PubMedQA 0.961（v4 0.905，原版 0.919）。
+  - **v6b**（长度捷径修复版，预先登记）：PubMedQA 0.965/0.918 [+0.018,+0.044]，LODO 0.992/0.980/0.967（准确率 0.937/0.924/0.918）。v6b 仍有措辞差异（fabricate 只看答案探针 0.921），长度线索已无（0.486）。
+  - **行为测试 AUC**（`code/behaviour_auc.py`，HaluBench 医学子集）：v6/v6b 去掉证据 → ~0.44–0.58，换别题证据 → 标 95–98% 为幻觉 → **确实读证据**，PubMedQA 提升不是只看答案的捷径。注意：v6 编辑方式与 HaluBench 造 PubMedQA 幻觉的方式相似（部分可能是构造匹配）。
+  - v7（v4 数据 + chat 格式）无帮助（PubMedQA LODO 0.909/0.692）→ 起作用的是数据不是格式。reasoned 自一致（4 次采样）与贪心相同，4 倍成本，无用。在 v6b 上再加 direct4/reasoned 无增益。
+  - **确认集**：`data_halubench/holdout.jsonl`（`code/prepare_halubench_holdout.py`：HaluBench 中未进 test 的 CovidQA 500 + PubMedQA 266，从未分析过）。`analysis/holdout_eval.py` 已在出分前提交（52c4be7，14:03）预先登记：core3 / +v4 / +v6 / +v6b（主）/ zero-shot；transfer（用三个现有测试集拟合校准器）+ in-set CV。作业 **holdout 182207524**。
 - 待用户许可：下载更大模型（Qwen3-14B/32B）做核对/答案级判断（已在对话中询问，未答复前不下载）。
 - 注意：pp62 inode 197.5K/202K（10/25），磁盘 467 GB（其他组员增长）。
 

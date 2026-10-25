@@ -37,11 +37,36 @@ Code: `analysis/step1_eval.py` (all comparisons, → `step1_eval.json`), `analys
 | **fine-tuned** | | | | | | |
 | + v4 (pre-reg.) | 0.997 / 0.976 * | **0.979** / 0.926 | 0.941 / 0.868 | 0.993 / 0.939 * | 0.974 / 0.922 | 0.928 / **0.780** |
 | + all 6 adapters (expl.) | 0.998 / 0.985 * | 0.980 / 0.936 | 0.949 / 0.872 | 0.988 / 0.920 * | 0.967 / 0.898 | 0.921 / **0.726** |
+| + v7 (v4 data, chat format; pre-reg.) | 0.997 / 0.977 * | 0.980 / 0.930 | 0.939 / 0.872 | 0.993 / 0.930 * | 0.975 / 0.922 | 0.909 / 0.692 |
+| **+ v6** (answer-level counterfactuals; pre-reg.) | 0.995 / 0.970 * | **0.983** / 0.934 | **0.963 / 0.906** | 0.993 / 0.941 * | **0.984** / 0.924 | **0.963 / 0.908** |
+| Δ CI | | [+0.020, +0.045] | [+0.017, +0.040] | | | |
+| **+ v6b** (v6 + supported additions; pre-reg.) | 0.994 / 0.965 * | 0.980 / 0.926 | **0.965 / 0.918** | 0.992 / 0.937 * | 0.980 / 0.924 | **0.967 / 0.918** |
+| Δ CI | | [+0.017, +0.040] | [+0.018, +0.044] | | | |
+| + v6 + v6b (expl.) | 0.995 / 0.971 * | 0.984 / 0.938 | 0.967 / 0.918 | 0.993 / 0.940 * | 0.982 / 0.926 | 0.964 / 0.918 |
 
-\* in-distribution (v4 and the other adapters were trained on MedHallu training data).
-Pending: v6, v6b, v7 (jobs 182198133, 182199058, 182202105).
+\* in-distribution (v4, v6, v6b, v7 and the other adapters were trained on MedHallu training data).
+Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
 
 ## Findings
+0. **Answer-level counterfactuals (v6 / v6b) are the largest robust gain.** Minimal edits of
+   author-written conclusions from MedHallu *training* abstracts (one fact changed, or one
+   unsupported detail added), mixed with v4's data, fix the PubMedQA weakness of v4: alone
+   0.961 / 0.965 vs v4 0.905 and untuned 0.919; with the calibrator fitted elsewhere (LODO)
+   PubMedQA 0.963 / 0.908 (v6) and 0.967 / 0.918 (v6b) vs v4 0.928 / 0.780. At its own
+   threshold v6 flags 77% of PubMedQA hallucinations (v4: 39%) with 2% false alarms (v4: 1%).
+   - **They read the evidence** (`code/behaviour_auc.py`, AUC on HaluBench): PubMedQA v6 0.961
+     → 0.508 without evidence → 0.468 with another question's evidence (flags 95%); v6b 0.965
+     → 0.437 / 0.518 (flags 98%); CovidQA v6 0.984 → 0.580 / 0.562. The answer-only cue in
+     v6's fabricate data did not carry over to HaluBench; v6b (length cue removed) is as good.
+   - Caveat: v6's edits mirror how HaluBench built its PubMedQA hallucinations (perturbed
+     author answers), so part of the gain may be construction match. Different abstracts and
+     a different editing model, and the behaviour tests show evidence use.
+   - Hard single-term swaps remain mostly missed (3 of 10 inspected flagged by v6).
+   - Non-medical reference: RAGTruth QA 0.931 (v4 0.936), DROP / FinanceBench unchanged.
+   - **v7** (v4's data in the chat format) does not help: PubMedQA alone 0.882, LODO 0.909 /
+     0.692. The data, not the prompt format, made the difference.
+   - Confirmation on an untouched holdout: `analysis/holdout_eval.py`, pre-registered and
+     committed before its scores existed (commit 52c4be7).
 1. **Prompt format of the untuned judge matters most among zero-shot changes.** The untuned
    step-1 score read the fine-tuning prompt format. Four chat-format single-letter prompts with
    the definition stated (evidence first; letters swapped; question first; "does it state
@@ -54,6 +79,10 @@ Pending: v6, v6b, v7 (jobs 182198133, 182199058, 182202105).
    HaluBench, small gains under LODO. It caught 4 of 7 inspected single-term swaps (single vs
    multiple target, tumour vs stromal compartment, prognosis vs diagnosis, ICAM-1 vs VCAM-1)
    but accepts statements that are "not explicitly stated but plausible".
+   Self-consistency (4 sampled reasonings, P(B) averaged; pre-registered "core3 + reasonedsc")
+   does not help: alone MedHallu 0.904 / CovidQA 0.893 / PubMedQA 0.892 (greedy 0.918 / 0.885 /
+   0.887); in the calibrator 0.951 / 0.957 / 0.940, LODO 0.948 / 0.948 / 0.942 -- the same as
+   greedy at 4x the cost (184 SU).
 3. **Fine-tuning (v4)** gives the largest gains where its training data match (MedHallu,
    CovidQA), but its scores shift on PubMedQA: with the calibrator fitted elsewhere, accuracy
    drops 0.832 → 0.780 (ECE 0.19; false alarms 2%, recall 58%). Stacking all six adapters looked
@@ -103,7 +132,6 @@ Pending: v6, v6b, v7 (jobs 182198133, 182199058, 182202105).
    additions written as result sentences plus cue balancing on the added sentence.
 
 ## Recommendation so far
-- Cheapest robust gain: replace / complement the untuned step-1 score with direct4 (zero-shot,
-  4 forward passes), optionally the reasoned judge.
-- Fine-tuned answer-level judges help most when the calibrator can be fitted on labelled
-  answers of the target source; label ~100 agent answers before deploying the calibrator.
+- Step 1 = v6b (or v6) inside core3: best on all three medical sets under both protocols.
+- Without fine-tuning: direct4 (4 chat-format prompts), optionally the reasoned judge.
+- Label ~100 agent answers before deploying the calibrator (calibration shifts between sources).
