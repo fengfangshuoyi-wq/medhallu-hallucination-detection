@@ -6,7 +6,7 @@ details but must never contradict its source (no dropped "not", "may").
 
 Code: `code/triples_compare.py`; jobs `jobs/triples_qwen.pbs`, `jobs/triples_openie6.pbs`,
 `jobs/triples_score.pbs`. Results: `analysis/triples_compare.json`,
-`analysis/triples_negation_check.json`. Outputs in `tmp/triples/`.
+`analysis/triples_negation_check.json` (`analysis/triples_negation_check.py`). Outputs in `tmp/triples/`.
 
 ## Setup
 - 100 MedHallu test questions: correct + hallucinated answer (200 answers) and the
