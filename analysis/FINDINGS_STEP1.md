@@ -65,8 +65,21 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
    - Non-medical reference: RAGTruth QA 0.931 (v4 0.936), DROP / FinanceBench unchanged.
    - **v7** (v4's data in the chat format) does not help: PubMedQA alone 0.882, LODO 0.909 /
      0.692. The data, not the prompt format, made the difference.
-   - Confirmation on an untouched holdout: `analysis/holdout_eval.py`, pre-registered and
-     committed before its scores existed (commit 52c4be7).
+   - **Confirmed on an untouched holdout** (`analysis/holdout_eval.py`, pre-registered and
+     committed before its scores existed, commits 52c4be7 / c9028a8; `holdout_eval.json`):
+     the HaluBench CovidQA (500) and PubMedQA (266) rows not in the test sample, never looked
+     at. Calibrator fitted on the three existing medical test sets, no holdout label used
+     (note: those include CovidQA / PubMedQA test, so this checks new questions from known
+     sources, not a new source):
+
+     | holdout | core3 | + v4 | + v6 | **+ v6b** | zero-shot (+ direct4 + reasoned) |
+     |---|---|---|---|---|---|
+     | CovidQA AUC / acc | 0.938 / 0.852 | 0.977 / 0.918 | 0.983 / 0.932 | **0.982 / 0.930** | 0.957 / 0.886 |
+     | PubMedQA AUC / acc | 0.929 / 0.838 | 0.945 / 0.853 | 0.980 / 0.921 | **0.985 / 0.940** | 0.943 / 0.861 |
+
+     PubMedQA: v6b vs v4 ΔAUC [+0.022, +0.060], vs core3 [+0.034, +0.082]; false alarms 4%,
+     recall 92%. CovidQA: v6b vs v4 [+0.000, +0.010], vs core3 [+0.029, +0.060]. v6b alone:
+     PubMedQA 0.986 (v4 0.909, untuned 0.903), CovidQA 0.978. In-set CV gives the same order.
 1. **Prompt format of the untuned judge matters most among zero-shot changes.** The untuned
    step-1 score read the fine-tuning prompt format. Four chat-format single-letter prompts with
    the definition stated (evidence first; letters swapped; question first; "does it state

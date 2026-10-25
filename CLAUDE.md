@@ -215,6 +215,8 @@ tmp/               临时文件和缓存
   - **行为测试 AUC**（`code/behaviour_auc.py`，HaluBench 医学子集）：v6/v6b 去掉证据 → ~0.44–0.58，换别题证据 → 标 95–98% 为幻觉 → **确实读证据**，PubMedQA 提升不是只看答案的捷径。注意：v6 编辑方式与 HaluBench 造 PubMedQA 幻觉的方式相似（部分可能是构造匹配）。
   - v7（v4 数据 + chat 格式）无帮助（PubMedQA LODO 0.909/0.692）→ 起作用的是数据不是格式。reasoned 自一致（4 次采样）与贪心相同，4 倍成本，无用。在 v6b 上再加 direct4/reasoned 无增益。
   - **确认集**：`data_halubench/holdout.jsonl`（`code/prepare_halubench_holdout.py`：HaluBench 中未进 test 的 CovidQA 500 + PubMedQA 266，从未分析过）。`analysis/holdout_eval.py` 已在出分前提交（52c4be7，14:03）预先登记：core3 / +v4 / +v6 / +v6b（主）/ zero-shot；transfer（用三个现有测试集拟合校准器）+ in-set CV。作业 **holdout 182207524**。
+- **确认集结果（15:30，预先登记，`analysis/holdout_eval.json`）**：校准器用三个现有测试集拟合、不用确认集标签。CovidQA：core3 0.938/0.852，+v4 0.977/0.918，+v6 0.983/0.932，**+v6b 0.982/0.930**；PubMedQA：core3 0.929/0.838，+v4 0.945/0.853，+v6 0.980/0.921，**+v6b 0.985/0.940**（vs v4 [+0.022,+0.060]）。→ **core3 + v6b 确认为最好配置**。注意：校准器训练集含同来源（CovidQA/PubMedQA test），检验的是同来源新问题。
+- **v8**（182209439，`--variant c`：+swap 编辑、结果句式的添加句、addition 线索平衡、1.5 倍数据；按 HaluBench test 错误设计，确认集上与 v6b 对比已预先登记 c9028a8）运行中。
 - 待用户许可：下载更大模型（Qwen3-14B/32B）做核对/答案级判断（已在对话中询问，未答复前不下载）。
 - 注意：pp62 inode 197.5K/202K（10/25），磁盘 467 GB（其他组员增长）。
 
