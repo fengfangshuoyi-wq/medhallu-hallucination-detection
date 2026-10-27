@@ -163,6 +163,15 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
    these benchmarks not accuracy. Benchmark answers are short and close to the evidence; on
    long multi-claim agent answers the claim steps may matter more (needs the agent's labels).
 
+10. **Accuracy view per version** (`analysis/version_accuracy.py`, exploratory, for the Week 11
+   slides; HaluBench PubMedQA test, 500 answers, half hallucinated). Judge alone, its own verdict
+   (margin > 0, no calibrator): untuned 0.694, v4 0.688, v6 0.876, v6b 0.908, v7 0.648, v8 0.916;
+   one-feature LODO calibrator 0.826 / 0.756 / 0.906 / 0.916 / 0.670 / 0.922; core3 + judge LODO
+   (as step1_eval.json) 0.832 (core3 only) / 0.780 / 0.908 / 0.918 / 0.692 / 0.922. Answer-only
+   probe accuracy at p = 0.5 on each version's new training pairs: v6 0.672, v6b 0.675, v8 0.613;
+   fabricate pairs 0.815, 0.828, 0.736. By accuracy v6b did not reduce the addition shortcut
+   (its probe AUC fell only 0.967 -> 0.921, see 8); v8 did.
+
 ## Recommendation so far
 - Step 1 = v6b or v8 (equal accuracy; v8 relies less on the answer text, so it is the safer
   default): best on all three medical sets under every protocol and on the untouched holdout.
