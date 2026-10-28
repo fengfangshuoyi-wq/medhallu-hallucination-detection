@@ -171,6 +171,10 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
    probe accuracy at p = 0.5 on each version's new training pairs: v6 0.672, v6b 0.675, v8 0.613;
    fabricate pairs 0.815, 0.828, 0.736. By accuracy v6b did not reduce the addition shortcut
    (its probe AUC fell only 0.967 -> 0.921, see 8); v8 did.
+   Untuned model, own verdict, old fine-tuning template -> its chat template (direct4): PubMedQA
+   0.694 -> 0.848 (caught 0.960 -> 0.852, false alarms 0.572 -> 0.156), CovidQA 0.748 -> 0.840,
+   MedHallu 0.763 -> 0.880. Fine-tuning v4's data in that chat template (v7) falls to 0.648 on
+   PubMedQA: v4's data, not the template, is what fails on one-fact changes.
 
 11. **Test vs holdout under the same settings** (`analysis/test_vs_holdout.py`, exploratory,
    2026-10-28): the holdout accuracies look higher than the test-set ones only because the holdout
