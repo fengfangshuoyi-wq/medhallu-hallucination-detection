@@ -181,7 +181,9 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
    v4 0.864 -> 0.853, v6 0.914 -> 0.921, v6b 0.920 -> 0.940, v8 0.926 -> 0.947. Every difference
    is inside its 95% interval (+-0.035 to 0.07; holdout n = 266). v4's 0.780 vs 0.853 is the
    calibrator (v4 transfers badly), not the data; v8, designed from test errors, is not lower on
-   the holdout.
+   the holdout. Behaviour test as accuracy (flag rates in output/behaviour_*.json, PubMedQA test
+   250 + 250): v8 0.916 with the evidence, 0.376 without it, 0.496 with another question's evidence
+   (v6b 0.908 / 0.438 / 0.502; v4 0.688 / 0.492 / 0.492): no better than a coin flip without the evidence.
 
 ## Recommendation so far
 - Step 1 = v6b or v8 (equal accuracy; v8 relies less on the answer text, so it is the safer
