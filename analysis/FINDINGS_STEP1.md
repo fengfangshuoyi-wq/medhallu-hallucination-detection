@@ -172,6 +172,17 @@ Adding direct4 / reasoned on top of v6b adds nothing (PubMedQA 0.964 / 0.964).
    fabricate pairs 0.815, 0.828, 0.736. By accuracy v6b did not reduce the addition shortcut
    (its probe AUC fell only 0.967 -> 0.921, see 8); v8 did.
 
+11. **Test vs holdout under the same settings** (`analysis/test_vs_holdout.py`, exploratory,
+   2026-10-28): the holdout accuracies look higher than the test-set ones only because the holdout
+   calibrator ('transfer') had PubMedQA test labels and the test-set LODO one had none. PubMedQA
+   test -> holdout, judge's own verdict: v4 0.688 -> 0.665, v6 0.876 -> 0.872, v6b 0.908 -> 0.914,
+   v8 0.916 -> 0.932; core3 + judge, calibrator without PubMedQA: v4 0.780 -> 0.771, v6 0.908 ->
+   0.910, v6b 0.918 -> 0.936, v8 0.922 -> 0.947; calibrator with PubMedQA (test cross-fitted):
+   v4 0.864 -> 0.853, v6 0.914 -> 0.921, v6b 0.920 -> 0.940, v8 0.926 -> 0.947. Every difference
+   is inside its 95% interval (+-0.035 to 0.07; holdout n = 266). v4's 0.780 vs 0.853 is the
+   calibrator (v4 transfers badly), not the data; v8, designed from test errors, is not lower on
+   the holdout.
+
 ## Recommendation so far
 - Step 1 = v6b or v8 (equal accuracy; v8 relies less on the answer text, so it is the safer
   default): best on all three medical sets under every protocol and on the untouched holdout.
